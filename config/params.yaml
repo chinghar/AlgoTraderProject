@@ -1,0 +1,49 @@
+# Every value is either fixed by POD_7_Proposal.pdf ("PDF §x") or an open choice
+# logged in DECISIONS.md ("D#"). Change a PDF value only with the authors' sign-off.
+
+sample:
+  crsp_start: "1997-01-01"      # prompt: extra years for 52-week history and the 3-year window
+  data_end: "2014-12-31"        # hard rule 1: nothing dated 2015-01-01 or later
+  rows_start: "2000-01-01"      # PDF §2.4: sample starts January 2000
+  insample_start: "2003-01-01"  # PDF §2.4
+  insample_end: "2014-12-31"    # PDF §2.4
+
+wrds:
+  crsp_library: crsp            # D1: legacy SIZ tables dsf / dsenames / dsedelist
+
+delisting:
+  missing_perf_dlret: -0.30     # D2: Shumway (1997) for missing DLRET with DLSTCD 500-599
+
+universe:                       # PDF §2.3
+  n_top: 500
+  shrcd: [10, 11]
+  exchcd: [1, 2, 3]
+  min_price: 5.0
+  history_weeks: 52             # D6: all 52 trailing calendar weeks have a return
+
+links:                          # hard rule 2
+  linktype: [LC, LU]
+  linkprim: [P, C]              # D8: P preferred over C, then lowest PERMNO
+
+tnic:
+  url: "https://hobergphillips.tuck.dartmouth.edu/idata/tnic3_data.zip"   # D9: TNIC-3
+  available_month: 7            # PDF §2.2: fiscal year y usable from July 1 of y+1
+
+residual:
+  window_weeks: 52              # D13
+  cum_weeks: 4                  # PDF §2.1: trailing 4-week cumulative residual
+
+spectral:
+  null_tol: 1.0e-8              # D16: modes with lambda below this are null modes
+  tie_tol: 1.0e-10              # D17: eigenvalues closer than this are one degenerate group
+
+estimate:
+  n_bands: 10                   # PDF §2.1
+  window_weeks: 156             # PDF §2.1: rolling 3 years
+  min_weeks: 156                # D18: estimate only with a full window
+  nw_lags: 156                  # D20
+
+paths:
+  raw: data/raw
+  processed: data/processed
+  reports: reports
