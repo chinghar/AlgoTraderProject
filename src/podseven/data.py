@@ -146,9 +146,10 @@ def load_tnic(p, max_year):
         urllib.request.urlretrieve(p["tnic"]["url"], zpath)
     first_year = pd.Timestamp(p["sample"]["crsp_start"]).year - 2
     with zipfile.ZipFile(zpath) as z:
-        name = next(n for n in z.namelist() if n.lower().endswith(".txt"))
+        # the zip also holds Readme_tnic3.txt; the data file is the large tab-separated one
+        name = max((i for i in z.infolist() if i.filename.lower().endswith(".txt")), key=lambda i: i.file_size).filename
         keep = []
-        for ch in pd.read_csv(z.open(name), sep=r"\s+", chunksize=5_000_000):
+        for ch in pd.read_csv(z.open(name), sep="\t", chunksize=5_000_000):
             ch.columns = ch.columns.str.lower()
             if not {"year", "gvkey1", "gvkey2", "score"} <= set(ch.columns):
                 raise ValueError(f"unexpected TNIC columns {list(ch.columns)}")
