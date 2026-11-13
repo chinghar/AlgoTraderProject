@@ -67,20 +67,28 @@ def rolling_estimates(stats, p, end, dates=None):
     for t in dates:
         i = week_of(t) - w0
         lo = max(i - win, 0)
-        nweeks = ch[i] - ch[lo]
-        n, lam, xx, xc, cc, xy, cy, yy = np.moveaxis(cs[i] - cs[lo], -1, 0)
-        with np.errstate(divide="ignore", invalid="ignore"):
-            det = xx * cc - xc * xc
-            a = (cc * xy - xc * cy) / det
-            beta = (xc * xy - xx * cy) / det
-            beta_fo = -cy / cc
-            lam_bar = lam / n
-        if nweeks < e["min_weeks"]:
-            a = beta = beta_fo = np.full(nb, np.nan)
-        rows.append(pd.DataFrame({"date": t, "band": np.arange(nb), "a": a, "beta": beta, "lam_bar": lam_bar,
-                                  "underdamped": underdamped(a, beta), "beta_fo": beta_fo,
-                                  "n_rows": n, "n_weeks": nweeks}))
+        rows.append(est_frame(t, fit_bands(cs[i] - cs[lo], ch[i] - ch[lo], e["min_weeks"])))
     return pd.concat(rows, ignore_index=True)
+
+
+def fit_bands(S, nweeks, min_weeks):
+    """Pooled OLS per band from summed STAT_COLS (shape n_bands x 8): eq. (5) and the a = 0 model."""
+    n, lam, xx, xc, cc, xy, cy, yy = np.moveaxis(np.asarray(S, float), -1, 0)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        det = xx * cc - xc * xc
+        a = (cc * xy - xc * cy) / det
+        beta = (xc * xy - xx * cy) / det
+        beta_fo = -cy / cc
+        lam_bar = lam / n
+    if nweeks < min_weeks:
+        a, beta, beta_fo = (np.full(len(n), np.nan) for _ in range(3))
+    return {"a": a, "beta": beta, "lam_bar": lam_bar, "beta_fo": beta_fo, "n_rows": n, "n_weeks": nweeks}
+
+
+def est_frame(t, f):
+    return pd.DataFrame({"date": t, "band": np.arange(len(f["a"])), "a": f["a"], "beta": f["beta"],
+                         "lam_bar": f["lam_bar"], "underdamped": underdamped(f["a"], f["beta"]),
+                         "beta_fo": f["beta_fo"], "n_rows": f["n_rows"], "n_weeks": f["n_weeks"]})
 
 
 def underdamped(a, beta):
