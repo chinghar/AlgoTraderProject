@@ -7,8 +7,5 @@ from .spectral import project
 def forecast(V, band, a, beta, u_prev, u_now):
     """`band` from assign_bands on date t; `a`, `beta` are the per-band estimates available at t."""
     c, dc, _ = project(V, u_prev, u_now)
-    m = band >= 0
-    pred = np.zeros_like(c)
-    pred[m] = np.asarray(a)[band[m]] * dc[m] - np.asarray(beta)[band[m]] * c[m]
-    f = V @ pred
+    f = V @ (np.asarray(a)[band] * dc - np.asarray(beta)[band] * c)
     return f - f.mean()

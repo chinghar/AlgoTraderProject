@@ -17,9 +17,8 @@ STAT_COLS = ["n", "lam", "xx", "xc", "cc", "xy", "cy", "yy"]  # x = Δc_t, c = c
 
 
 def band_stats(lam, band, c, dc, dc_next, n_bands):
-    m = band >= 0
     vals = [np.ones_like(c), lam, dc * dc, dc * c, c * c, dc * dc_next, c * dc_next, dc_next * dc_next]
-    return np.column_stack([np.bincount(band[m], weights=v[m], minlength=n_bands) for v in vals])
+    return np.column_stack([np.bincount(band, weights=v, minlength=n_bands) for v in vals])
 
 
 def mode_stats(dates, snap_fn, p, end, cache_dir=None):
@@ -37,7 +36,7 @@ def mode_stats(dates, snap_fn, p, end, cache_dir=None):
             raise ValueError(f"{t.date()} is after end {end.date()}")
         nodes, L, u_prev, u_now, u_next = snap_fn(t)
         lam, V = eig(L, nodes, key=t.strftime("%Y%m%d"), cache_dir=cache_dir)
-        band = assign_bands(lam, nb, s["null_tol"], s["tie_tol"])
+        band = assign_bands(lam, nb, s["tie_tol"])
         c, dc, dcn = project(V, u_prev, u_now, u_next)
         st = pd.DataFrame(band_stats(lam, band, c, dc, dcn, nb), columns=STAT_COLS)
         out.append(st.assign(date=t, week=week_of(t), band=np.arange(nb)))

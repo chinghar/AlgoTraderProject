@@ -7,11 +7,14 @@ from two different dates' bases are never differenced.
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 
 
 def eig(L, nodes, key=None, cache_dir=None):
-    """(lam ascending, V) of symmetric L via numpy.linalg.eigh, cached on disk by date key."""
+    """(lam ascending, V) of symmetric L via numpy.linalg.eigh, cached on disk by date key.
+
+    The cache checks only the node list (D25), so pass cache_dir=None for any graph other than the
+    TNIC graph (correlation and random-graph baselines).
+    """
     path = Path(cache_dir) / f"{key}.npz" if cache_dir and key else None
     nodes = np.asarray(nodes)
     if path is not None and path.exists():
@@ -25,21 +28,18 @@ def eig(L, nodes, key=None, cache_dir=None):
     return lam, V
 
 
-def assign_bands(lam, n_bands, null_tol, tie_tol):
-    """Equal-count lambda-bands 0..n_bands-1 per date; null modes get -1 (D16).
+def assign_bands(lam, n_bands, tie_tol):
+    """Equal-count lambda-bands 0..n_bands-1 over ALL modes, null modes included (PDF eq. 6, D16).
 
     D17: eigenvalues within tie_tol of each other form one group that goes to the lowest band of
-    the group, so a degenerate eigenspace never straddles a band boundary.
+    the group, so a degenerate eigenspace (including the null space) never straddles a boundary.
     """
     lam = np.asarray(lam)
     if np.any(np.diff(lam) < 0):
         raise ValueError("eigenvalues must be sorted ascending")
-    band = np.full(len(lam), -1)
-    nz = np.flatnonzero(lam >= null_tol)
-    b = (np.arange(len(nz)) * n_bands) // max(len(nz), 1)
-    group = np.concatenate([[0], np.cumsum(np.diff(lam[nz]) > tie_tol)])
-    band[nz] = pd.Series(b).groupby(group).transform("min").to_numpy()
-    return band
+    b = (np.arange(len(lam)) * n_bands) // max(len(lam), 1)
+    start = np.concatenate([[True], np.diff(lam) > tie_tol])  # first mode of each tie group
+    return b[np.flatnonzero(start)][np.cumsum(start) - 1]
 
 
 def project(V, u_prev, u_now, u_next=None):

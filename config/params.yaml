@@ -34,7 +34,6 @@ residual:
   cum_weeks: 4                  # PDF §2.1: trailing 4-week cumulative residual
 
 spectral:
-  null_tol: 1.0e-8              # D16: modes with lambda below this are null modes
   tie_tol: 1.0e-10              # D17: eigenvalues closer than this are one degenerate group
 
 estimate:

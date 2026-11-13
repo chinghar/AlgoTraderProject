@@ -221,7 +221,7 @@ def build_weekly(daily, p, end):
     if np.any(np.diff(weeks) != 1):
         raise ValueError("calendar has a week with no trading day")
     ok = w.pivot(index="week", columns="permno", values="logret").reindex(weeks).notna()
-    nhist = ok.rolling(p["universe"]["history_weeks"], min_periods=1).sum().stack()
+    nhist = ok.cumsum().stack()  # D6: weekly returns observed up to and including t
     w["nhist"] = nhist.reindex(pd.MultiIndex.from_frame(w[["week", "permno"]])).to_numpy()
     return w
 

@@ -8,7 +8,7 @@ from podseven.graph import build_W, laplacian
 from podseven.signal import forecast
 from podseven.spectral import assign_bands, eig, project
 
-NB, NULL, TIE = 10, 1e-8, 1e-10
+NB, NULL, TIE = 10, 1e-8, 1e-10  # NULL: tolerance for spotting null modes in tests
 
 
 def mixed_graph(seed=0):
@@ -39,19 +39,20 @@ def rebase(lam, V, rng):
 def test_degenerate_groups_share_a_band():
     nodes, L = mixed_graph()
     lam, _ = np.linalg.eigh(L)
-    band = assign_bands(lam, NB, NULL, TIE)
-    assert (band[lam < NULL] == -1).all() and (band[lam >= NULL] >= 0).all()
+    band = assign_bands(lam, NB, TIE)
+    assert (lam < NULL).sum() == 4 and (band[lam < NULL] == 0).all()  # D16: null modes sit in band 0
+    assert set(band) == set(range(NB))
     for v in np.unique(np.round(lam, 8)):
         b = band[np.isclose(lam, v, atol=1e-8)]
         assert len(set(b)) == 1, f"eigenvalue {v} split across bands {set(b)}"
-    assert np.all(np.diff(band[lam >= NULL]) >= 0)
+    assert np.all(np.diff(band) >= 0)
 
 
 def test_estimator_and_forecast_invariant_to_basis():
     rng = np.random.default_rng(1)
     nodes, L = mixed_graph()
     lam, V = np.linalg.eigh(L)
-    band = assign_bands(lam, NB, NULL, TIE)
+    band = assign_bands(lam, NB, TIE)
     u_prev, u_now, u_next = rng.standard_normal((3, len(nodes)))
     a, beta = rng.uniform(-0.3, 0.3, NB), rng.uniform(0, 1, NB)
     for _ in range(5):

@@ -101,6 +101,19 @@ def test_universe_ignores_future_data(world, p):
     pd.testing.assert_frame_equal(base[1], after[1])
 
 
+def test_history_counts_all_weeks_not_only_trailing(world, p):
+    """D6: '≥ 52 weeks of returns' counts every weekly return up to t, so one missing week stays eligible."""
+    daily, ccm, tnic = world
+    nodes, _, _ = universe(daily, ccm, tnic, p)
+    s = nodes.max()
+    d = daily.copy()
+    d.loc[(d.permno == s) & (d.date == pd.Timestamp("2003-01-15")), "ret"] = np.nan  # one missing week
+    w = build_weekly(d, p, END)
+    row = w[(w.permno == s) & (w.wdate == T)].iloc[0]
+    assert row.nhist == w[(w.permno == s) & (w.wdate <= T)].logret.notna().sum() >= 52
+    assert s in universe(d, ccm, tnic, p)[0]
+
+
 def test_stub_week_after_end_is_dropped(world, p):
     w = build_weekly(world[0], p, pd.Timestamp("2003-12-31"))  # a Wednesday; its Friday is 2004-01-02
     assert w.wdate.max() == pd.Timestamp("2003-12-26")
