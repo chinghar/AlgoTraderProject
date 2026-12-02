@@ -45,6 +45,7 @@ cached (DECISIONS.md D23). Delete a cached file in `data/raw/` to force it to be
 - `reports/freeze_checklist.md`: every parameter with its source, proposals for the authors, freeze and OOS commands
 - `reports/synthetic/`: the same reports on the synthetic market
 - `paper/draft.md`: write-up of the study and its pre-registered out-of-sample result (outside `reports/`, so it may cite 2015–2024)
+- `paper/paper.tex`: the same write-up in LaTeX (standalone; `pdflatex paper.tex` twice)
 
 ## Layout
 
