@@ -161,14 +161,26 @@ def test_every_wrds_query_is_date_bounded_in_sql(p, tmp_path):
 
     from podseven import data
 
-    class FakeDB:
+    class FakeDB:  # mimics wrds.Connection().connection.connection (psycopg2) as used by data.query
         def __init__(self):
             self.sql = []
+            self.connection = self
+            self.description = [("permno",), ("gvkey",), ("date",), ("dlstdt",), ("linkdt",), ("linkenddt",)]
 
-        def raw_sql(self, sql, date_cols=None):
+        def cursor(self):
+            return self
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, sql):
             self.sql.append(sql)
-            return pd.DataFrame({"permno": [], "gvkey": [], "date": pd.Series(dtype="datetime64[ns]"),
-                                 "dlstdt": pd.Series(dtype="datetime64[ns]")})
+
+        def fetchall(self):
+            return []
 
     q = {**p, "paths": {**p["paths"], "raw": str(tmp_path)}}
     db = FakeDB()
@@ -179,3 +191,36 @@ def test_every_wrds_query_is_date_bounded_in_sql(p, tmp_path):
     for s in db.sql:
         dates = re.findall(r"'(\d{4}-\d{2}-\d{2})'", s)
         assert dates and max(d for d in dates if d != "9999-12-31") <= "2014-12-31", s
+
+
+def test_query_casts_numeric_and_dates():
+    """D43: data.query reads the psycopg2 cursor; NUMERIC (Decimal) -> float, NULL -> NaN, dates parsed."""
+    from decimal import Decimal
+
+    from podseven.data import query
+
+    class Cur:
+        description = [("permno",), ("ret",), ("date",)]
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, sql):
+            pass
+
+        def fetchall(self):
+            return [(10001, Decimal("-0.0125"), "2014-12-31"), (10002, None, "2014-12-30")]
+
+    class DB:
+        pass
+
+    db = DB()
+    db.connection = DB()
+    db.connection.connection = DB()
+    db.connection.connection.cursor = Cur
+    df = query(db, "select 1 where date <= '2014-12-31'", ["date"])
+    assert df.ret.dtype == "float64" and df.ret.iloc[0] == -0.0125 and np.isnan(df.ret.iloc[1])
+    assert str(df.date.dtype).startswith("datetime64") and df.date.max() == pd.Timestamp("2014-12-31")

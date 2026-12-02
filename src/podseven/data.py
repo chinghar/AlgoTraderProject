@@ -57,6 +57,22 @@ def connect():
     return wrds.Connection(wrds_username=user)
 
 
+def query(db, sql, date_cols=()):
+    """Run SQL on the WRDS connection's psycopg2 cursor (D43: pandas 3 rejects wrds' SQLAlchemy 1.4
+    connection inside wrds.raw_sql). NUMERIC columns come back as Decimal and are cast to float."""
+    from decimal import Decimal
+
+    with db.connection.connection.cursor() as cur:
+        cur.execute(sql)
+        df = pd.DataFrame(cur.fetchall(), columns=[c[0] for c in cur.description])
+    for c in df.columns:
+        if df[c].map(lambda v: isinstance(v, Decimal)).any():
+            df[c] = pd.to_numeric(df[c].map(lambda v: None if v is None else float(v)))
+    for c in date_cols:
+        df[c] = pd.to_datetime(df[c])
+    return df
+
+
 def pull_crsp_daily(db, p, end):
     """CRSP daily rows with the name record valid on each date, one parquet per year (D1, D26)."""
     end = assert_in_sample(end)
@@ -67,14 +83,14 @@ def pull_crsp_daily(db, p, end):
         path = _dir(p, "raw") / f"crsp_dsf_{y}.parquet"
         if not path.exists():
             lo, hi = max(start, pd.Timestamp(y, 1, 1)), min(end, pd.Timestamp(y, 12, 31))
-            db.raw_sql(f"""
+            query(db, f"""
                 select a.permno, a.date, a.prc, a.ret, a.shrout, b.shrcd, b.exchcd, b.siccd
                 from {lib}.dsf a
                 join {lib}.dsenames b
                   on a.permno = b.permno
                  and a.date between b.namedt and coalesce(b.nameendt, '9999-12-31')
                 where a.date between '{lo.date()}' and '{hi.date()}'
-                  and b.shrcd in ({shrcd})""", date_cols=["date"]).to_parquet(path)
+                  and b.shrcd in ({shrcd})""", ["date"]).to_parquet(path)
         out.append(pd.read_parquet(path))
     daily = pd.concat(out, ignore_index=True)
     return daily[daily.date <= end]
@@ -89,10 +105,10 @@ def pull_delist(db, p, end):
     end = assert_in_sample(end)
     path = _dir(p, "raw") / f"crsp_dsedelist{cache_suffix(end)}.parquet"
     if not path.exists():
-        db.raw_sql(f"""
+        query(db, f"""
             select permno, dlstdt, dlret, dlstcd from {p['wrds']['crsp_library']}.dsedelist
             where dlstdt between '{p['sample']['crsp_start']}' and '{end.date()}'""",
-                   date_cols=["dlstdt"]).to_parquet(path)
+                   ["dlstdt"]).to_parquet(path)
     d = pd.read_parquet(path)
     return d[d.dlstdt <= end]
 
@@ -104,12 +120,12 @@ def pull_ccm(db, p, end=None):
     if not path.exists():
         # hard rule 1 in SQL: links starting after `end` are not pulled; an end date after `end` is
         # stored as missing, which links_on already reads as "still active" (D8), so no date > end lands on disk
-        db.raw_sql(f"""
+        query(db, f"""
             select gvkey, lpermno as permno, linktype, linkprim, linkdt,
                    case when linkenddt > '{end.date()}' then null else linkenddt end as linkenddt
             from crsp.ccmxpf_lnkhist
             where lpermno is not null and linkdt <= '{end.date()}'""",
-                   date_cols=["linkdt", "linkenddt"]).to_parquet(path)
+                   ["linkdt", "linkenddt"]).to_parquet(path)
     ccm = pd.read_parquet(path)
     ccm["gvkey"] = ccm.gvkey.astype(int)
     ccm["permno"] = ccm.permno.astype(int)
@@ -349,7 +365,7 @@ def main(argv=None):
         db = None  # every loader reads its cached file, so no query is sent
     else:
         db = connect()
-        print("WRDS test query:", db.raw_sql("select 1 as ok").iloc[0, 0])
+        print("WRDS test query:", query(db, "select 1 as ok").iloc[0, 0])
     daily_raw, delist, ccm = pull_crsp_daily(db, p, end), pull_delist(db, p, end), pull_ccm(db, p)
     if db is not None:
         db.close()
