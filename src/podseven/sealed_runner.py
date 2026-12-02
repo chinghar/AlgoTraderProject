@@ -55,7 +55,7 @@ def report_md(v, p, label):
     start, end = v["window"]
     return (f"# Out-of-sample result, {start.date()} to {end.date()}\n\n{label}"
             f"Frozen pipeline, run once. Net of {p['backtest']['main_cost_bps']} bps one-way. {v['weeks']} weeks.\n\n"
-            f"1. Structure: β-on-λ̄ slope {s['slope']:.4f}, NW t {s['slope_t']:.2f}; â {s['a_hat']:.4f}; "
+            f"1. Structure: β-on-λ̄ slope {s['slope']:.4f}, NW t {s['slope_t']:.2f}; â {s['a_hat']:.4f} (no-predictability value {s['a_ref']:.4f}); "
             f"underdamped-share slope {s['underdamped_slope']:.3f}: **{ok(s['pass'])}**\n"
             "2. Beats baselines 1–3: " + "; ".join(f"{k} mean diff {m:.5f} (NW t {t:.2f})"
                                                    for k, (m, t) in bs["diffs"].items()) + f": **{ok(bs['pass'])}**\n"

@@ -76,7 +76,10 @@ D14–D17, D19, D20, D25, D27, D29, D32–D36, D38–D42.
 
 ## 2. Changes the authors may want to decide before freezing
 
-None of these has been made (hard rule 4). Each item lists the evidence. No trading-rule parameter
+**Decided by the authors after the in-sample review: P1 option (a) is D45, P2 is D46, P3 is D47, P4 is D48.** The
+in-sample preview was not re-run under D45. The original proposals follow for the record.
+
+None of these had been made when proposed (hard rule 4). Each item lists the evidence. No trading-rule parameter
 (quantile, costs, lags, windows, band count) is proposed for change. Retuning those after seeing
 negative in-sample results would be fitting to the in-sample period.
 

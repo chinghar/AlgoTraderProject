@@ -13,6 +13,11 @@ from .estimate import beta_lambda_slope
 BASELINES_1_3 = ["b1_first_order", "b2_panel", "b3_own_reversal"]
 
 
+def a_no_pred(k):
+    """Eq. (5) â when returns are i.i.d. and u is a k-week sum: 1/(2k-1); β is then 2/(2k-1) (D45)."""
+    return 1 / (2 * k - 1)
+
+
 def evaluate(res, ff, p, start, end):
     """res: backtest.run_all output. Returns a dict with each test's numbers, its verdict and the overall verdict."""
     b, pf = p["backtest"], p["pass_fail"]
@@ -21,14 +26,16 @@ def evaluate(res, ff, p, start, end):
     strat = window(res["periods"]["strategy"], start, end)
     r = net(strat, c).set_axis(strat.date)
 
-    # 1. structure: β on λ̄ slope NW t >= 2; if â > 0, the underdamped share also rises with λ (D39)
+    # 1. structure: β on λ̄ slope NW t >= 2; if â exceeds its no-predictability value, the underdamped share
+    #    also rises with λ (D39, D45)
     est = res["estimates"]
     e = est[(est.date >= start) & (est.date <= end)].dropna(subset=["a", "beta"])
     _, slope, slope_t, _ = beta_lambda_slope(e, p, start, end)
     a_hat = float(e.a.mean())
+    a_ref = a_no_pred(p["residual"]["cum_weeks"])
     bands = e.groupby("band").agg(lam=("lam_bar", "mean"), ud=("underdamped", "mean"))
     ud_slope = float(np.polyfit(bands.lam, bands.ud, 1)[0])
-    t1 = slope > 0 and slope_t >= pf["nw_t_min"] and (a_hat <= 0 or ud_slope > 0)
+    t1 = slope > 0 and slope_t >= pf["nw_t_min"] and (a_hat <= a_ref or ud_slope > 0)
 
     # 2. beats baselines 1-3: weekly net return difference, NW t >= 2 each (dates both traded)
     diffs = {}
@@ -50,7 +57,7 @@ def evaluate(res, ff, p, start, end):
     t4 = s >= pf["sharpe_min"] and a > 0
 
     return {"window": (start, end), "weeks": len(strat),
-            "structure": {"slope": slope, "slope_t": slope_t, "a_hat": a_hat, "underdamped_slope": ud_slope, "pass": t1},
+            "structure": {"slope": slope, "slope_t": slope_t, "a_hat": a_hat, "a_ref": a_ref, "underdamped_slope": ud_slope, "pass": t1},
             "beats_simpler": {"diffs": diffs, "pass": t2},
             "network": {"sharpe": s, "null_pct": pct, "n_draws": {k: int(np.isfinite(v).sum()) for k, v in ns.items()},
                         "pass": t3},

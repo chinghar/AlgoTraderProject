@@ -152,7 +152,7 @@ def preview_md(v, p):
     s, bs, n, e = v["structure"], v["beats_simpler"], v["network"], v["economic"]
     yes = lambda x: "on track" if x else "not on track"  # noqa: E731
     return ("\n## §2.8 tests on the in-sample window (PREVIEW, not the verdict)\n\n"
-            f"1. Structure: β-on-λ̄ slope {s['slope']:.4f}, NW t {s['slope_t']:.2f}; â {s['a_hat']:.4f}; "
+            f"1. Structure: β-on-λ̄ slope {s['slope']:.4f}, NW t {s['slope_t']:.2f}; â {s['a_hat']:.4f} (no-predictability value {s['a_ref']:.4f}); "
             f"underdamped-share slope on λ̄ {s['underdamped_slope']:.3f}: {yes(s['pass'])}\n"
             "2. Beats simpler models: " + "; ".join(f"{k} mean diff {m:.5f} (NW t {t:.2f})"
                                                    for k, (m, t) in bs["diffs"].items()) + f": {yes(bs['pass'])}\n"

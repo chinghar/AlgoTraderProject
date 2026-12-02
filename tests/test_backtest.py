@@ -230,6 +230,17 @@ def test_backtest_of_no_forecasts_is_empty():
 
 # ---------------------------------------------------------------- §2.8 evaluator
 
+def test_no_predictability_values_of_eq5_on_overlapping_u():
+    """D45: i.i.d. returns summed over 4 weeks give eq. (5) a = 1/7 and β = 2/7."""
+    from podseven.passfail import a_no_pred
+
+    e = np.random.default_rng(0).standard_normal(400_000)
+    u = np.convolve(e, np.ones(4), "valid")
+    du = np.diff(u)
+    y, x, c = du[1:], du[:-1], u[1:-1]  # Δu_{t+1} on Δu_t and u_t
+    a, neg_beta = np.linalg.lstsq(np.column_stack([x, c]), y, rcond=None)[0]
+    assert abs(a - a_no_pred(4)) < 0.005 and abs(-neg_beta - 2 / 7) < 0.005
+
 def test_pass_fail_evaluator_is_consistent(small):
     from podseven.passfail import evaluate
 
@@ -237,7 +248,7 @@ def test_pass_fail_evaluator_is_consistent(small):
     v = evaluate(res, inp["ff"], p, "2009-01-01", END)
     s, e, n = v["structure"], v["economic"], v["network"]
     assert v["weeks"] > 100 and np.isfinite([s["slope"], s["slope_t"], e["sharpe"], e["alpha"]]).all()
-    assert s["pass"] == (s["slope"] > 0 and s["slope_t"] >= 2.0 and (s["a_hat"] <= 0 or s["underdamped_slope"] > 0))
+    assert s["pass"] == (s["slope"] > 0 and s["slope_t"] >= 2.0 and (s["a_hat"] <= 1 / 7 or s["underdamped_slope"] > 0))
     assert e["pass"] == (e["sharpe"] >= 0.5 and e["alpha"] > 0)
     assert n["pass"] == all(e["sharpe"] > x for x in n["null_pct"].values())
     assert set(v["beats_simpler"]["diffs"]) == {"b1_first_order", "b2_panel", "b3_own_reversal"}
