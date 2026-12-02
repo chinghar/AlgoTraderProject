@@ -1,0 +1,27 @@
+{
+  "created_utc": "2026-12-02T09:43:34+00:00",
+  "git_head": "40a584182b3991d10ff55eb761159da5d7e1aca3",
+  "synthetic": false,
+  "oos_start": "2015-01-01",
+  "sample_end": "2024-12-31",
+  "files": {
+    "config/params.yaml": "8421b33c12fc1af856fb707c2a72f462ee29556b9f8255d30f3a0ed3823ea977",
+    "DECISIONS.md": "eba3268e4f5388e52bdfb17b7ac50d9fcc5400d3f34072eb11053bca9efd586e",
+    "POD_7_Proposal.pdf": "e2641da4dc0067e4144f13658dbe5350a9238c90acab0be3162c2ce9e11b7068",
+    "src/podseven/__init__.py": "e383a931c8648fba794263dc163723155a51a56f75d3ac7cf624a902c06ea793",
+    "src/podseven/backtest.py": "11b1bab06a5654ea86f5cf707c2c8b959899aec851f9290fce3c45322bc9569c",
+    "src/podseven/baselines.py": "f31cb2a678aa05edb53ca3ed780c56b4c0ab0432fc91bed218a2d97451377e99",
+    "src/podseven/costs.py": "62adbc9dd702aa80ccab9ebb2e59194b1ea0335ded3ecbce489c8815a59717d7",
+    "src/podseven/data.py": "8e2f1b8cba6b77b1466e6140d1101a4cd3d0b3b0395726aae9c07a77c4e0c4c5",
+    "src/podseven/estimate.py": "ddee73d9bf4e4067678ac35ec6dbb39d8c7a3ec3b5b605650d93295df95bc545",
+    "src/podseven/fitcheck.py": "0facedc42ee8a2c9d1054efd9bf9dc99597c8fdec7af9c0b5b2f8bd6ae849149",
+    "src/podseven/freeze.py": "42243c8df85d9be33f953963e57e8eae3eda4c3bb82dc692dc731bad4d860d7c",
+    "src/podseven/graph.py": "55c3d4cee1c0ae10b9fbcd708e886c68df37e94d07c7f7b0608d8a75f70d5a85",
+    "src/podseven/passfail.py": "326dbc1040afe891525a5e752a8b643a06bc13cd5809dd9fca992bcf4bace987",
+    "src/podseven/sealed_runner.py": "fd1fe727a7d58bc67bcb4eb38272f200b6fed9021ae09449d9d4369a345b44b2",
+    "src/podseven/signal.py": "d873f0176d53e2754c37977336df80d072987210697590b3df31ff74a4402913",
+    "src/podseven/spectral.py": "61b2613b76dddbcf5573f50ac238b6c7d6d50504f08123b731081c546fbb689b",
+    "src/podseven/synthetic.py": "2c80e9d8d5cc8057c4ad353414dad898ffe527869da1d97987181a9b4a810aa4",
+    "src/podseven/universe.py": "ee4e866aa4d779bec9e81f9cf02365a3d91582a1571073a5189b5ae7ca7c5808"
+  }
+}
