@@ -4,6 +4,8 @@ Signals are formed at Friday's close (date t). Positions are entered at the clos
 exec_lag-th trading day after t and held to the same point after the next signal date. Holding
 returns compound CRSP total daily returns, including delisting returns, over (exec, exit].
 """
+import json
+
 import numpy as np
 import pandas as pd
 
@@ -145,11 +147,8 @@ def window(periods, start, end):
     return periods[(periods.date >= pd.Timestamp(start)) & (periods.date <= pd.Timestamp(end))].reset_index(drop=True)
 
 
-def preview_md(res, ff, p, start, end):
-    """§2.8 tests on the in-sample window, labelled as a preview (the PDF judges them out-of-sample)."""
-    from .passfail import evaluate
-
-    v = evaluate(res, ff, p, start, end)
+def preview_md(v, p):
+    """§2.8 tests (passfail.evaluate output) on the in-sample window, labelled as a preview (judged out-of-sample)."""
     s, bs, n, e = v["structure"], v["beats_simpler"], v["network"], v["economic"]
     yes = lambda x: "on track" if x else "not on track"  # noqa: E731
     return ("\n## §2.8 tests on the in-sample window (PREVIEW, not the verdict)\n\n"
@@ -169,6 +168,7 @@ def main(argv=None):
     from .costs import summary
     from .estimate import load_processed, make_inputs
     from .fitcheck import fit_check
+    from .passfail import evaluate
 
     ap = argparse.ArgumentParser(description="Phase 3: in-sample backtest of the strategy and all baselines")
     ap.add_argument("--synthetic", action="store_true", help="run on data/synthetic instead of real data")
@@ -182,6 +182,14 @@ def main(argv=None):
     tab = pd.DataFrame(rows).T
     ns = null_sharpes(res["nulls"], p, start, end)
     fcheck = fit_check(res["modes"][(res["modes"].date >= start) & (res["modes"].date <= end)])
+    v = evaluate(res, inp["ff"], p, start, end)
+    proc = ROOT / p["paths"]["processed"]  # machine-readable copies of everything in the report
+    tab.to_parquet(proc / "backtest_summary.parquet")
+    pd.concat({k: window(x, start, end) for k, x in res["periods"].items()}, names=["model", None]
+              ).reset_index(level=0).reset_index(drop=True).to_parquet(proc / "backtest_periods.parquet")
+    pd.DataFrame(ns).to_parquet(proc / "null_sharpes.parquet")
+    fcheck.to_parquet(proc / "fitcheck.parquet")
+    (proc / "passfail_insample.json").write_text(json.dumps(v, default=str, indent=1))
     out = ROOT / p["paths"]["reports"]
     out.mkdir(parents=True, exist_ok=True)
     label = "**SYNTHETIC DATA. These numbers say nothing about real markets.**\n\n" if args.synthetic else ""
@@ -193,7 +201,7 @@ def main(argv=None):
           + "\n".join(f"- {k}: median {np.median(v):.3f}, {pct}th pct {np.percentile(v, pct):.3f}"
                       for k, v in ns.items() if len(v))
           + f"\n\n## Fit check (Wasserstein, §2.1)\n\n{fcheck.round(5).to_string(index=False)}\n"
-          + preview_md(res, inp["ff"], p, start, end))
+          + preview_md(v, p))
     (out / "insample_backtest.md").write_text(md)
     print(("SYNTHETIC\n" if args.synthetic else "") + tab.round(4).to_string())
 
