@@ -19,7 +19,7 @@ universe:                       # PDF §2.3
   shrcd: [10, 11]
   exchcd: [1, 2, 3]
   min_price: 5.0
-  history_weeks: 52             # D6: all 52 trailing calendar weeks have a return
+  history_weeks: 52             # D6: at least 52 weekly returns observed up to and including t
 
 links:                          # hard rule 2
   linktype: [LC, LU]
@@ -42,7 +42,48 @@ estimate:
   min_weeks: 156                # D18: estimate only with a full window
   nw_lags: 156                  # D20
 
+backtest:                       # PDF §2.5-2.6
+  quantile: 0.2                 # quintiles
+  exec_lag_days: 1              # execute at the next trading day's close
+  skip_lag_days: 2              # robustness: skip a day
+  cost_bps: [0, 10, 20]
+  main_cost_bps: 10
+  periods_per_year: 52          # D33
+  factors: [Mkt-RF, SMB, HML, RMW, CMA, Mom, ST_Rev]   # FF5 + momentum + short-term reversal
+
+baselines:                      # PDF §2.7
+  n_draws: 100
+  ms_swaps_per_edge: 10         # D35
+  corr_window_weeks: 52
+  corr_k: 10
+  seed: 20261112
+
+pass_fail:                      # PDF §2.8
+  nw_t_min: 2.0
+  sharpe_min: 0.5
+  null_pct: 95
+  hlz_t_min: 3.0
+  oos_start: "2015-01-01"
+  sample_end: "2024-12-31"
+
 paths:
   raw: data/raw
   processed: data/processed
   reports: reports
+  freeze: freeze/frozen_config.json
+  lock: freeze/oos_run.lock
+
+paths_synthetic:                # load_params(synthetic=True): never mixes with real data
+  raw: data/synthetic/raw
+  processed: data/synthetic/processed
+  reports: reports/synthetic
+  freeze: data/synthetic/frozen_config.json
+  lock: data/synthetic/oos_run.lock
+
+synthetic:                      # D28; used only with --synthetic
+  seed: 0
+  n_firms: 300
+  start: "2005-01-03"
+  end: "2014-12-31"
+  a: 0.3
+  b: 0.5

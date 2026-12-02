@@ -8,9 +8,14 @@ ROOT = Path(__file__).resolve().parents[2]
 OOS_START = pd.Timestamp("2015-01-01")
 
 
-def load_params(path=None):
+def load_params(path=None, synthetic=False):
+    """Config; synthetic=True redirects every path to the synthetic tree so real and synthetic never mix."""
     with open(path or ROOT / "config" / "params.yaml") as f:
-        return yaml.safe_load(f)
+        p = yaml.safe_load(f)
+    if synthetic:
+        p["paths"] = p["paths_synthetic"]
+    p["is_synthetic"] = synthetic
+    return p
 
 
 def assert_in_sample(end):

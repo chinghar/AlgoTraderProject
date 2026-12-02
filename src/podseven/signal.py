@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 
 from . import assert_in_sample, week_of
-from .estimate import STAT_COLS, band_stats, est_frame, fit_bands
+from .estimate import STAT_COLS, band_stats, fit_bands, underdamped
 from .graph import laplacian
 from .spectral import assign_bands, eig, project
 
@@ -29,13 +29,15 @@ def run_strategy(dates, snap_fn, p, end, cache_dir=None, collect_modes=False):
     end = assert_in_sample(end)
     e = p["estimate"]
     nb, win, minw, tie = e["n_bands"], e["window_weeks"], e["min_weeks"], p["spectral"]["tie_tol"]
-    rows, fc, est, modes = {}, [], [], []
-    zero = np.zeros((nb, len(STAT_COLS)))
+    rows, zero = {}, np.zeros((nb, len(STAT_COLS)))
+    fc, est, modes = [], [], []
     for t in pd.DatetimeIndex(dates):
         if t > end:
             raise ValueError(f"{t.date()} is after end {end.date()}")
         nodes, W, u_prev, u_now, u_next = snap_fn(t)
         kept, L = laplacian(nodes, W)
+        if len(kept) < nb:  # too few connected stocks to fill the bands: no forecast, no row
+            continue
         keep = np.isin(nodes, kept)
         u_prev, u_now = u_prev[keep], u_now[keep]
         lam, V = eig(L, kept, key=t.strftime("%Y%m%d"), cache_dir=cache_dir)
@@ -43,19 +45,32 @@ def run_strategy(dates, snap_fn, p, end, cache_dir=None, collect_modes=False):
         w = week_of(t)
         past = [rows[k] for k in range(w - win, w) if k in rows]
         f = fit_bands(np.sum(past, axis=0) if past else zero, len(past), minw)
-        est.append(est_frame(t, f))
-        ok = np.isfinite(f["a"]).all() and np.isfinite(f["beta"]).all() and np.isfinite(f["beta_fo"]).all()
+        est.append((t, f))
+        # D38: only bands holding a mode at t enter eq. (6); a band empty at t (D17 tie groups) needs no fit
+        used = np.unique(band)
+        ok = all(np.isfinite(f[k][used]).all() for k in ("a", "beta", "beta_fo"))
         if ok:
-            fc.append(pd.DataFrame({"date": t, "permno": kept,
-                                    "osc": forecast(V, band, f["a"], f["beta"], u_prev, u_now),
-                                    "fo": forecast(V, band, np.zeros(nb), f["beta_fo"], u_prev, u_now)}))
+            fc.append((t, kept, forecast(V, band, f["a"], f["beta"], u_prev, u_now),
+                       forecast(V, band, np.zeros(nb), f["beta_fo"], u_prev, u_now)))
         if u_next is not None:
             c, dc, dcn = project(V, u_prev, u_now, u_next[keep])
             if collect_modes and ok:
-                modes.append(pd.DataFrame({"date": t, "band": band, "realized": dcn,
-                                           "osc": f["a"][band] * dc - f["beta"][band] * c,
-                                           "fo": -f["beta_fo"][band] * c}))
+                modes.append((t, band, dcn, f["a"][band] * dc - f["beta"][band] * c, -f["beta_fo"][band] * c))
             rows[w] = band_stats(lam, band, c, dc, dcn, nb)
         rows.pop(w - win - 1, None)
-    fc = pd.concat(fc, ignore_index=True) if fc else pd.DataFrame(columns=["date", "permno", "osc", "fo"])
-    return fc, pd.concat(est, ignore_index=True), (pd.concat(modes, ignore_index=True) if collect_modes else None)
+
+    def stack(items, names):
+        if not items:
+            return pd.DataFrame(columns=names)
+        n = [len(x[1]) for x in items]
+        cols = {names[0]: pd.DatetimeIndex(np.repeat([x[0] for x in items], n)).astype("datetime64[ns]")}
+        cols.update({nm: np.concatenate([x[i] for x in items]) for i, nm in enumerate(names[1:], 1)})
+        return pd.DataFrame(cols)
+
+    est_df = pd.DataFrame({
+        "date": pd.DatetimeIndex(np.repeat([t for t, _ in est], nb)).astype("datetime64[ns]"), "band": np.tile(np.arange(nb), len(est)),
+        **{k: np.concatenate([f[k] for _, f in est]) for k in ("a", "beta", "lam_bar", "beta_fo", "n_rows")},
+        "n_weeks": np.repeat([f["n_weeks"] for _, f in est], nb)})
+    est_df.insert(5, "underdamped", underdamped(est_df.a, est_df.beta))
+    return (stack(fc, ["date", "permno", "osc", "fo"]), est_df,
+            stack(modes, ["date", "band", "realized", "osc", "fo"]) if collect_modes else None)

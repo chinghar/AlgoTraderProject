@@ -153,3 +153,29 @@ def test_oos_is_sealed(world, p, tmp_path):
                         "lam_bar": 1.0, "underdamped": False, "beta_fo": 0.2})
     with pytest.raises(ValueError, match="after the report end"):
         write_report(est, p, "2003-01-01", "2014-12-31", tmp_path)
+
+
+def test_every_wrds_query_is_date_bounded_in_sql(p, tmp_path):
+    """Hard rule 1 in the SQL text itself: a fake connection records each query the loaders send."""
+    import re
+
+    from podseven import data
+
+    class FakeDB:
+        def __init__(self):
+            self.sql = []
+
+        def raw_sql(self, sql, date_cols=None):
+            self.sql.append(sql)
+            return pd.DataFrame({"permno": [], "gvkey": [], "date": pd.Series(dtype="datetime64[ns]"),
+                                 "dlstdt": pd.Series(dtype="datetime64[ns]")})
+
+    q = {**p, "paths": {**p["paths"], "raw": str(tmp_path)}}
+    db = FakeDB()
+    data.pull_crsp_daily(db, q, "2014-12-31")
+    data.pull_delist(db, q, "2014-12-31")
+    data.pull_ccm(db, q)
+    assert len(db.sql) == 2014 - 1997 + 1 + 2
+    for s in db.sql:
+        dates = re.findall(r"'(\d{4}-\d{2}-\d{2})'", s)
+        assert dates and max(d for d in dates if d != "9999-12-31") <= "2014-12-31", s

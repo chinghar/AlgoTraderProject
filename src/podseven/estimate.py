@@ -177,47 +177,96 @@ The PDF §2.8 structural bar (t ≥ 2.0) is judged out-of-sample; this in-sample
     return tab, mean_slope, t_nw
 
 
-# ---------------------------------------------------------------- Phase 2 entry point
+# ---------------------------------------------------------------- shared data path
 
-def main():
+EMPTY_EDGES = pd.DataFrame({"permno1": [], "permno2": [], "score": []})
+PROCESSED = {"daily": "daily_total", "weekly": "weekly", "uni": "universe", "edges": "edges",
+             "diag": "universe_diag", "ff": "factors_daily"}
+
+
+def prepare(daily_raw, delist, ccm, tnic, ff, p, end):
+    """Raw loader outputs -> the processed tables data.main saves (same functions, in memory)."""
+    from . import data
+    from .universe import build_universes
+
+    end = assert_in_sample(end)
+    daily = data.apply_delisting(daily_raw, delist, p)
+    weekly = data.build_weekly(daily, p, end)
+    uni, edges, diag = build_universes(weekly, ccm, tnic, p, p["sample"]["rows_start"], end)
+    return {"daily": daily.loc[daily.date <= end, ["permno", "date", "prc", "ret"]].reset_index(drop=True),
+            "weekly": weekly, "uni": uni, "edges": edges, "diag": diag, "ff": ff[ff.index <= end]}
+
+
+def load_processed(p):
+    proc = ROOT / p["paths"]["processed"]
+    return {k: pd.read_parquet(proc / f"{v}.parquet") for k, v in PROCESSED.items()}
+
+
+def make_inputs(proc, p, end):
+    """Processed tables + residual u triplets + per-date lookups. Signal dates are those with a u row."""
     from . import data
 
-    p = load_params()
-    end = assert_in_sample(p["sample"]["insample_end"])
-    proc = ROOT / p["paths"]["processed"]
-    uni = pd.read_parquet(proc / "universe.parquet")
-    edges = {t: g for t, g in pd.read_parquet(proc / "edges.parquet").groupby("date")}
-    weekly = pd.read_parquet(proc / "weekly.parquet")
-    wf = data.weekly_factors(pd.read_parquet(proc / "factors_daily.parquet"), end)
-    ri = data.residual_inputs(weekly, wf, p)
-    trip = data.residual_u(ri, uni.permno.unique(), p, end).set_index(["wdate", "permno"])
-    trip_dates = set(trip.index.get_level_values(0))
-    nodes_by_date = {t: g.permno.to_numpy() for t, g in uni.groupby("date")}
-    log = []
+    end = assert_in_sample(end)
+    ri = data.residual_inputs(proc["weekly"], data.weekly_factors(proc["ff"], end), p)
+    trip = data.residual_u(ri, proc["uni"].permno.unique(), p, end).set_index(["wdate", "permno"])
+    inp = dict(proc, ri=ri, trip=trip)
+    inp["nodes"] = {t: g.permno.to_numpy() for t, g in proc["uni"].groupby("date")}
+    inp["edges_by_date"] = {t: g for t, g in proc["edges"].groupby("date")}
+    tdates = set(trip.index.get_level_values(0))
+    inp["dates"] = [t for t in sorted(inp["nodes"]) if t in tdates]
+    return inp
 
+
+def make_snap(inp, edges_fn=None, log=None):
+    """snap(t) -> (nodes, W, u_prev, u_now, u_next) on the TNIC graph, or on edges_fn(t, nodes) for baselines."""
     def snap(t):
-        x = trip.loc[t].reindex(nodes_by_date[t])
+        x = inp["trip"].loc[t].reindex(inp["nodes"][t])
         ok = x.u_prev.notna() & x.u_now.notna()  # D27: nodes without a residual u at t leave the graph
         nodes = x.index[ok].to_numpy()
-        nodes, L = laplacian(nodes, build_W(nodes, edges[t]))
         x = x.loc[nodes]
         miss = x.u_next.isna()
-        log.append({"date": t, "n_nodes": len(nodes), "dropped_no_u": int((~ok).sum()), "filled_next": int(miss.sum())})
+        e = inp["edges_by_date"].get(t, EMPTY_EDGES) if edges_fn is None else edges_fn(t, nodes)
+        if log is not None:
+            log.append({"date": t, "n_nodes": len(nodes), "dropped_no_u": int((~ok).sum()),
+                        "filled_next": int(miss.sum())})
         u_next = x.u_next.where(~miss, x.u_now)  # D15
-        return nodes, L, x.u_prev.to_numpy(), x.u_now.to_numpy(), u_next.to_numpy()
+        return nodes, build_W(nodes, e), x.u_prev.to_numpy(), x.u_now.to_numpy(), u_next.to_numpy()
+    return snap
 
-    row_dates = [t for t in sorted(nodes_by_date) if t in trip_dates]
-    stats = mode_stats(row_dates, snap, p, end, cache_dir=proc / "eig")
+
+# ---------------------------------------------------------------- Phase 2 entry point
+
+def main(argv=None):
+    import argparse
+
+    ap = argparse.ArgumentParser(description="Phase 2: in-sample structure report")
+    ap.add_argument("--synthetic", action="store_true", help="run on data/synthetic instead of real data")
+    args = ap.parse_args(argv)
+    p = load_params(synthetic=args.synthetic)
+    end = assert_in_sample(p["sample"]["insample_end"])
+    proc = ROOT / p["paths"]["processed"]
+    inp = make_inputs(load_processed(p), p, end)
+    log = []
+    snap = make_snap(inp, log=log)
+
+    def snap_L(t):
+        nodes, W, *u = snap(t)
+        kept, L = laplacian(nodes, W)
+        keep = np.isin(nodes, kept)
+        return (kept, L, *(x[keep] for x in u))
+
+    stats = mode_stats(inp["dates"], snap_L, p, end, cache_dir=proc / "eig")
     stats.to_parquet(proc / "mode_stats.parquet")
-    est = rolling_estimates(stats, p, end, dates=sorted(nodes_by_date))
+    est = rolling_estimates(stats, p, end, dates=sorted(inp["nodes"]))
     est.to_parquet(proc / "band_estimates.parquet")
     lg = pd.DataFrame(log)
     lg.to_parquet(proc / "snapshot_log.parquet")
-    notes = (f"\n## Data notes\n\nGraph nodes per week: min {lg.n_nodes.min()}, median {lg.n_nodes.median():.0f}, "
+    notes = (f"\n## Data notes\n\n{'**SYNTHETIC DATA.** ' if args.synthetic else ''}"
+             f"Graph nodes per week: min {lg.n_nodes.min()}, median {lg.n_nodes.median():.0f}, "
              f"max {lg.n_nodes.max()}. Nodes dropped for missing u: {lg.dropped_no_u.sum()} node-weeks. "
              f"u_(t+1) filled with u_t (D15): {lg.filled_next.sum()} node-weeks.\n")
     tab, slope, t_nw = write_report(est, p, p["sample"]["insample_start"], end, ROOT / p["paths"]["reports"], notes)
-    print(tab.to_string(), f"\nslope {slope:.4f}  NW t {t_nw:.2f}")
+    print(("SYNTHETIC\n" if args.synthetic else "") + tab.to_string(), f"\nslope {slope:.4f}  NW t {t_nw:.2f}")
 
 
 if __name__ == "__main__":

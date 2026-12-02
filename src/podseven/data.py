@@ -95,10 +95,15 @@ def pull_delist(db, p, end):
 def pull_ccm(db, p):
     """Raw CCM link history; validity rules are applied per date in links_on (D8)."""
     path = _dir(p, "raw") / "ccm_lnkhist.parquet"
+    end = assert_in_sample(p["sample"]["data_end"])
     if not path.exists():
-        db.raw_sql("""
-            select gvkey, lpermno as permno, linktype, linkprim, linkdt, linkenddt
-            from crsp.ccmxpf_lnkhist where lpermno is not null""",
+        # hard rule 1 in SQL: links starting after `end` are not pulled; an end date after `end` is
+        # stored as missing, which links_on already reads as "still active" (D8), so no date > end lands on disk
+        db.raw_sql(f"""
+            select gvkey, lpermno as permno, linktype, linkprim, linkdt,
+                   case when linkenddt > '{end.date()}' then null else linkenddt end as linkenddt
+            from crsp.ccmxpf_lnkhist
+            where lpermno is not null and linkdt <= '{end.date()}'""",
                    date_cols=["linkdt", "linkenddt"]).to_parquet(path)
     ccm = pd.read_parquet(path)
     ccm["gvkey"] = ccm.gvkey.astype(int)
@@ -318,26 +323,38 @@ def residual_u(ri, permnos, p, end):
 
 # ---------------------------------------------------------------- Phase 1 entry point
 
-def main():
-    from .universe import build_universes
+def main(argv=None):
+    """Phase 1: raw pulls (WRDS, or the seeded synthetic market with --synthetic) -> data/processed tables."""
+    import argparse
 
-    p = load_params()
+    from . import synthetic as sy
+    from .estimate import PROCESSED, prepare
+
+    ap = argparse.ArgumentParser(description="Phase 1: pull/load raw data and build the processed tables")
+    ap.add_argument("--synthetic", action="store_true", help="write and use the seeded synthetic market (no WRDS)")
+    args = ap.parse_args(argv)
+    p = load_params(synthetic=args.synthetic)
     end = assert_in_sample(p["sample"]["data_end"])
-    proc = _dir(p, "processed")
-    db = connect()
-    print("WRDS test query:", db.raw_sql("select 1 as ok").iloc[0, 0])
-    daily = apply_delisting(pull_crsp_daily(db, p, end), pull_delist(db, p, end), p)
-    ccm = pull_ccm(db, p)
-    db.close()
+    raw, proc = _dir(p, "raw"), _dir(p, "processed")
+    if args.synthetic:
+        if not (raw / "ccm_lnkhist.parquet").exists():
+            s = p["synthetic"]
+            m = sy.make_market(seed=s["seed"], n_firms=s["n_firms"], start=s["start"], end=s["end"], a=s["a"], b=s["b"])
+            sy.write_raw(m, raw, pd.Timestamp(p["sample"]["crsp_start"]).year)
+        db = None  # every loader reads its cached file, so no query is sent
+    else:
+        db = connect()
+        print("WRDS test query:", db.raw_sql("select 1 as ok").iloc[0, 0])
+    daily_raw, delist, ccm = pull_crsp_daily(db, p, end), pull_delist(db, p, end), pull_ccm(db, p)
+    if db is not None:
+        db.close()
     tnic = load_tnic(p, tnic_year_in_force(end, p))
-    load_factors(p, end).to_parquet(proc / "factors_daily.parquet")
-    weekly = build_weekly(daily, p, end)
-    weekly.to_parquet(proc / "weekly.parquet")
-    uni, edges, diag = build_universes(weekly, ccm, tnic, p, p["sample"]["rows_start"], end)
-    uni.to_parquet(proc / "universe.parquet")
-    edges.to_parquet(proc / "edges.parquet")
-    diag.to_parquet(proc / "universe_diag.parquet")
+    out = prepare(daily_raw, delist, ccm, tnic, load_factors(p, end), p, end)
+    for k, name in PROCESSED.items():
+        out[k].to_parquet(proc / f"{name}.parquet")
 
+    daily, diag = out["daily"], out["diag"]
+    print("SYNTHETIC" if args.synthetic else "REAL IN-SAMPLE")
     print("\nCRSP daily rows per year:\n", daily.groupby(daily.date.dt.year).size().to_string())
     print("\nTNIC pairs per fiscal year:\n", tnic.groupby("year").size().to_string())
     n = diag.n_universe

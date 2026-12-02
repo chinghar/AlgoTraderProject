@@ -59,3 +59,15 @@ def make_tnic(seed=1, years=range(1997, 2004), density=0.3):
 @pytest.fixture
 def world():
     return make_daily(), make_ccm(), make_tnic()
+
+
+def through_loaders(m, raw_dir, p, end):
+    """Write a synthetic market to disk and read it back with the real loaders (the --synthetic path)."""
+    from podseven import data, synthetic as sy
+    from podseven.graph import tnic_year_in_force
+
+    p = copy.deepcopy(p)
+    p["paths"]["raw"] = str(raw_dir)
+    sy.write_raw(m, raw_dir, pd.Timestamp(p["sample"]["crsp_start"]).year)
+    return (data.pull_crsp_daily(None, p, end), data.pull_delist(None, p, end), data.pull_ccm(None, p),
+            data.load_tnic(p, tnic_year_in_force(end, p)), data.load_factors(p, end))
