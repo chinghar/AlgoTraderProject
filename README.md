@@ -38,6 +38,13 @@ Phase 1 pulls CRSP daily data for 1997–2014 and the CCM links from WRDS. It al
 French's library. Those zips contain years after 2014; the loaders drop them before anything is
 cached (DECISIONS.md D23). Delete a cached file in `data/raw/` to force it to be pulled again.
 
+## Reports (in-sample only; a test fails if any carries a date after 2014-12-31)
+
+- `reports/insample_structure.md`, `reports/insample_backtest.md`: real in-sample results (step 2, step 3 commands)
+- `reports/synthetic_vs_real.md`: side-by-side preview of the synthetic and real in-sample results
+- `reports/freeze_checklist.md`: every parameter with its source, proposals for the authors, freeze and OOS commands
+- `reports/synthetic/`: the same reports on the synthetic market
+
 ## Layout
 
 - `src/podseven/data.py`: WRDS pulls, delisting returns, CCM links, TNIC, factors, weekly panel, residual u
