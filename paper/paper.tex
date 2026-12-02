@@ -3,14 +3,20 @@
 \usepackage[margin=1in]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
-\usepackage{amsmath,amssymb}
+\usepackage{amsmath,amssymb,amsthm}
 \usepackage{booktabs}
 \usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{caption}
 \usepackage[round]{natbib}
 \usepackage[hidelinks]{hyperref}
 
+\graphicspath{{../reports/}}
+\newtheorem{proposition}{Proposition}
+\newcommand{\R}{\mathbb{R}}
+
 \title{Do Peer Return Gaps Ring or Fade?\\
-\large A Pre-Registered Null Result on the TNIC Laplacian}
+\large A Pre-Registered Test of Oscillator Dynamics on the TNIC Product-Market Network}
 \author{[Authors to fill]}
 \date{Draft}
 
@@ -18,204 +24,659 @@
 \maketitle
 
 \begin{abstract}
-We test whether return gaps between a firm and its product-market peers behave like a damped
-oscillator on the peer network. The network is the TNIC-3 graph of \citet{hp2016}, and gaps are
-decomposed into the eigenmodes of its normalized Laplacian. The model predicts that mean reversion
-strengthens with a mode's eigenvalue, and that some modes overshoot (``ring'') rather than decay
-(``fade''). Every rule was fixed and hashed on 1997--2014 data before the 2015--2024 sample was
-opened, and the out-of-sample test was run once. The pre-registered verdict is negative on all four
-criteria. (1)~The in-sample link between mean reversion and eigenvalue (Newey--West $t = 5.1$)
-reverses out of sample ($t = -2.16$). (2)~The strategy does not beat two of three simpler forecasts.
-(3)~Randomly rewired graphs do at least as well as the real network. (4)~The net Sharpe ratio is 0.04
-and the factor alpha is zero. We also show that a common construction, a trailing multi-week
-cumulative residual, fixes the regression coefficients at $a = 1/(2k-1)$ and $\beta = 2/(2k-1)$ under
-pure noise. With $k = 4$ that is $1/7$ and $2/7$, close to the estimates. Coefficient levels in this
-design therefore say little about peer dynamics.
+\noindent
+We test whether return gaps between a firm and its product-market peers follow damped-oscillator
+dynamics on the peer network. Using the TNIC-3 network of \citet{hp2016}, we decompose four-week
+residual return gaps into the eigenmodes of the network's normalized Laplacian. We estimate a
+second-order autoregression per eigenvalue band and trade its forecasts in a weekly long--short
+portfolio of the 500 largest US stocks. All rules were fixed on 1997--2014 data, hashed into a
+freeze record, and tested once on 2015--2024. The pre-registered verdict is negative on all four
+criteria. The in-sample relation between reversion strength and eigenvalue (Newey--West $t = 5.12$)
+reverses out of sample ($t = -2.16$). No eigenvalue band is ever underdamped, so gaps fade and never
+ring. Randomly rewired graphs trade as well as the real network. The net Sharpe ratio is 0.04, with
+zero factor alpha. We also show that the common practice of using a trailing $k$-week cumulative
+residual as the state variable forces the autoregressive coefficients to $a = 1/(2k-1)$ and
+$\beta = 2/(2k-1)$ under pure noise. The estimated levels sit at these values, so they carry
+almost no information about peer dynamics.
 \end{abstract}
 
-\section{Question}
+\bigskip
+\noindent\textbf{Keywords:} return predictability; product-market networks; graph Laplacian;
+pre-registration; overlapping returns; replication.
 
-Product-market peers share demand and cost shocks, so a firm whose stock pulls away from its peers
-might be pulled back. If the pull acts along the peer network, the network's Laplacian gives a
-natural basis. Each eigenmode is a pattern of gaps across firms, and its eigenvalue $\lambda$
-measures how strongly the pattern cuts across peer links. A damped-oscillator model per mode,
-\begin{equation}
-  c_{t+1} - c_t = a\,(c_t - c_{t-1}) - b\lambda\, c_t + \varepsilon_{t+1},
-  \label{eq:osc}
-\end{equation}
-predicts two things. Reversion is faster in high-$\lambda$ modes. And modes with
-$(1 + a - b\lambda)^2 < 4a$ are underdamped: their gaps overshoot before closing.
+\newpage
+\tableofcontents
+\newpage
 
-\section{Design}
+% =====================================================================
+\section{Introduction}
+\label{sec:intro}
 
-\paragraph{Data.}
-\begin{itemize}[nosep]
-  \item CRSP daily returns and delisting returns, 1997--2024: common shares (SHRCD 10/11) on NYSE,
-        AMEX and Nasdaq. Missing performance-delisting returns are set to $-30\%$ \citep{shumway1997}.
-  \item CRSP--Compustat (CCM) links, and TNIC-3, where fiscal year $y$ is used only from July~1 of
-        $y+1$.
-  \item The five factors of \citet{ff2015}, plus momentum and short-term reversal.
-\end{itemize}
-Each week, the universe is the 500 largest eligible stocks, minus those with no TNIC peer among
-them. That leaves 425--453 stocks per week. All inputs are point-in-time; the one known exception is
-the CCM link table, which is the current vintage (Section~\ref{sec:limits}).
+Firms that sell similar products are exposed to common demand and cost shocks. When one firm's
+stock moves away from its peers without a matching change in fundamentals, investors may later pull
+it back toward them. Peer-linked return predictability is well documented at monthly horizons, mostly
+as \emph{momentum}: firms follow linked firms' past returns
+\citep{mg1999,cf2008,mo2010,hp2018,lsww2019,ah2020}. Less is known about the \emph{shape} of the
+adjustment. Do gaps close smoothly (``fade''), or do they overshoot and oscillate before settling
+(``ring'')? And does the speed of adjustment depend on how a gap is spread across the network?
 
-\paragraph{Gaps.}
-\begin{itemize}[nosep]
-  \item Each stock's weekly excess return is regressed on the market and its Fama--French 12 sector
-        over a rolling 52 weeks.
-  \item $u$ is the trailing 4-week sum of the residuals.
-  \item $u$ is projected onto the eigenvectors of $L = I - D^{-1/2} W D^{-1/2}$, where $W$ holds the
-        TNIC similarity scores.
-  \item Modes are split into 10 equal-count bands by eigenvalue.
-\end{itemize}
+The graph Laplacian gives a natural way to ask these questions \citep{chung1997,shuman2013}. Its
+eigenvectors decompose any cross-section of gaps into patterns ordered by how strongly they cut
+across peer links. Low-eigenvalue patterns move whole groups of connected firms together.
+High-eigenvalue patterns set close peers against each other. If peer pressure drives gaps closed,
+the high-eigenvalue patterns should revert fastest. A second-order (damped-oscillator) model per
+pattern then predicts both the speed of reversion and whether it overshoots.
 
-\paragraph{Estimation.}
-Per band $j$, a pooled OLS of $\Delta c_{t+1}$ on $\Delta c_t$ and $c_t$,
-\begin{equation}
-  \Delta c_{t+1} = a_j\, \Delta c_t - \beta_j\, c_t + \varepsilon_{t+1},
-  \label{eq:est}
-\end{equation}
-gives $a_j$ and $\beta_j$. It is re-estimated weekly on a rolling 156-week window.
+\paragraph{What we do.} We build the TNIC-3 network each week for the 500 largest US stocks. We
+project each stock's four-week residual return onto the Laplacian eigenmodes and estimate a
+two-parameter autoregression in each of ten eigenvalue bands. We then trade the model's one-week
+forecasts net of costs. We compare it with five simpler forecasts and with two families of random
+graphs, and evaluate it with four pass/fail tests written before the out-of-sample data were opened.
 
-\paragraph{Strategy.}
-The model forecasts each stock's next-week gap change. The book goes long the bottom quintile and
-short the top, equal-weighted at \$1 per leg. The signal is set at Friday's close and executed at
-the next trading day's close. Costs are 10~bps one-way on actual turnover, with 0 and 20~bps
-reported for comparison.
-
-\paragraph{Pre-registered tests (all four required).}
+\paragraph{What we find.}
 \begin{enumerate}[nosep]
-  \item \emph{Structure:} the weekly cross-band slope of $\beta_j$ on mean $\lambda_j$ is positive
-        with Newey--West \citep{nw1987} $t \ge 2$. If $\hat a$ exceeds its no-predictability value
-        (Section~\ref{sec:trap}), the share of underdamped modes must also rise with $\lambda$.
-  \item \emph{Beats simpler forecasts:} first-order reversion, a pooled panel model and own-stock
-        reversal. Each net return difference needs NW $t \ge 2$.
-  \item \emph{The network matters:} the strategy's net Sharpe ratio exceeds the 95th percentile of
-        100 Maslov--Sneppen rewirings \citep{ms2002} and of 100 Erd\H{o}s--R\'enyi graphs
-        \citep{er1959}.
-  \item \emph{Economically real:} net Sharpe $\ge 0.5$ and positive alpha on FF5 + momentum +
-        short-term reversal.
+  \item \emph{No stable structure.} In sample, the reversion coefficient rises with the eigenvalue
+        (slope 0.015, Newey--West $t = 5.12$). Out of sample the slope is $-0.003$ ($t = -2.16$).
+  \item \emph{No oscillation.} No band is underdamped in any week, in or out of sample.
+  \item \emph{No network effect.} Degree-preserving rewirings and Erd\H{o}s--R\'enyi graphs with the
+        same nodes and edge count trade as well as or better than TNIC.
+  \item \emph{No trading edge.} Out-of-sample net Sharpe is 0.04 at 10~bps, with alpha $t = -0.52$.
 \end{enumerate}
 
-\paragraph{Protocol.}
+\paragraph{Contributions.} First, we provide a clean, pre-registered negative result on a
+spectral-network model of peer return dynamics, documented end to end: frozen rules, a single test
+run, and a disclosed failed attempt. Second, we derive the coefficients that overlapping cumulative
+returns produce under pure noise (Section~\ref{sec:trap}). Any study that regresses changes in a
+rolling $k$-period sum on its own lag and level should benchmark against these values, not against
+zero. Third, we show a strongly significant in-sample structural result ($t = 5.12$) reversing out of
+sample. This adds to the evidence that conventional significance thresholds are too permissive in
+return predictability \citep{hlz2016,harvey2017,mp2016,hxz2020}.
+
+\paragraph{Roadmap.} Section~\ref{sec:lit} reviews related work. Section~\ref{sec:model} sets out the
+model. Sections~\ref{sec:data} and \ref{sec:eval} describe the data, the trading strategy and the
+evaluation. Section~\ref{sec:protocol} describes the research protocol. Sections~\ref{sec:insample}
+and \ref{sec:oos} report in-sample and out-of-sample results. Section~\ref{sec:trap} derives the
+overlap result. Section~\ref{sec:discussion} discusses the findings, Section~\ref{sec:limits} lists
+limitations and Section~\ref{sec:conclusion} concludes.
+
+% =====================================================================
+\section{Related literature}
+\label{sec:lit}
+
+\paragraph{Peer and industry return predictability.} \citet{mg1999} document industry momentum.
+\citet{cf2008} show that customer returns predict supplier returns, and \citet{mo2010} extend
+this to economically linked industries. \citet{hp2018} show that shocks to text-based
+product-market peers, especially less visible ones, predict a firm's returns for months.
+\citet{lsww2019} find the same for technology-linked firms. \citet{ah2020} argue that shared analyst
+coverage subsumes many of these connected-firm effects. These papers study the \emph{sign} and
+\emph{horizon} of peer effects at monthly frequency. We study the weekly \emph{dynamics} of gaps,
+and whether they depend on network position.
+
+\paragraph{Short-term reversal.} Weekly and monthly returns reverse on average
+\citep{jegadeesh1990,lehmann1990}. Our first-order and own-stock baselines capture this effect, so
+any network contribution has to come on top of it.
+
+\paragraph{Text-based networks and graph signal processing.} TNIC networks
+\citep{hp2016} define peers by the similarity of 10-K product descriptions. They are rebuilt every
+year and are not tied to fixed industry codes. We analyse them with the normalized graph Laplacian,
+a standard tool in spectral graph theory \citep{chung1997} and graph signal processing
+\citep{shuman2013}.
+
+\paragraph{Multiple testing and replication.} \citet{hlz2016} argue for a $t \ge 3$ threshold given
+the number of predictors tried. \citet{harvey2017} calls for pre-registration and other safeguards.
+\citet{mp2016} find predictability falls by about half after publication, and \citet{hxz2020} find
+that most anomalies fail to replicate under consistent methods. We follow these recommendations:
+every rule was fixed before testing, the test ran once, and a supplementary HLZ $t \ge 3$ check is
+reported.
+
+% =====================================================================
+\section{Model}
+\label{sec:model}
+
+\subsection{Network and spectral decomposition}
+
+At each week $t$, let $W_t \in \R^{N\times N}$ be the symmetric matrix of TNIC similarity scores
+among the $N$ stocks in the universe, with $D_t$ its diagonal degree matrix. The normalized Laplacian
+\begin{equation}
+  L_t = I - D_t^{-1/2} W_t D_t^{-1/2}
+  \label{eq:laplacian}
+\end{equation}
+has eigenvalues $0 \le \lambda_1 \le \dots \le \lambda_N \le 2$ and orthonormal eigenvectors
+$v_1, \dots, v_N$. Eigenvalue $\lambda_k = 0$ marks a pattern that is constant across a connected
+component. Large $\lambda_k$ marks a pattern in which linked firms move in opposite directions.
+
+Let $u_{i,t}$ be stock $i$'s four-week cumulative residual return (Section~\ref{sec:data}). Its
+projection onto mode $k$ is $c_{k,t} = v_k^\top u_t$. Following a same-basis rule, $u_{t-1}$,
+$u_t$ and $u_{t+1}$ are all projected on date $t$'s eigenvectors. This way $\Delta c_{k,t+1}$
+measures the change of a fixed pattern.
+
+\subsection{Oscillator dynamics}
+
+Under the hypothesis, each mode follows a damped oscillator:
+\begin{equation}
+  \Delta c_{k,t+1} = a\, \Delta c_{k,t} - b\,\lambda_k\, c_{k,t} + \varepsilon_{k,t+1}.
+  \label{eq:osc}
+\end{equation}
+The restoring force $b\lambda_k$ grows with the eigenvalue, so patterns that cut across peer links
+revert faster. Written as an AR(2) in levels, $c_{k,t+1} = (1 + a - b\lambda_k)c_{k,t} - a\,c_{k,t-1}$.
+Its characteristic roots are complex, so the mode is \emph{underdamped} and rings, when
+\begin{equation}
+  a > 0 \quad\text{and}\quad (1 + a - b\lambda_k)^2 < 4a .
+  \label{eq:underdamped}
+\end{equation}
+
+\subsection{Estimation by eigenvalue band}
+
+Each week, the non-null modes are ranked by $\lambda$ and split into ten equal-count bands.
+Eigenvalues within $10^{-10}$ of each other go to the lowest band of their group, so that a
+degenerate eigenspace never straddles a boundary. The null modes ($\lambda \approx 0$, one per
+connected component) sit in band 0. In each band $j$ we replace $b\lambda_k$ with a free coefficient
+$\beta_j$ and estimate
+\begin{equation}
+  \Delta c_{k,t+1} = a_j\, \Delta c_{k,t} - \beta_j\, c_{k,t} + \varepsilon_{k,t+1}
+  \label{eq:band}
+\end{equation}
+by pooled OLS over all modes in the band. We use a rolling window of the 156 weeks before the
+estimation date, so every target is observed by then. A first-order model with $a_j = 0$ is estimated
+alongside. The estimates are invariant to eigenvector sign and rotation within degenerate
+eigenspaces.
+
+\subsection{Forecast and hypotheses}
+
+The forecast of next week's gap change for every stock is the inverse transform of the per-mode
+forecasts,
+\begin{equation}
+  \hat f_t = \sum_k v_k \bigl(\hat a_{j(k)}\, \Delta c_{k,t} - \hat\beta_{j(k)}\, c_{k,t}\bigr),
+  \label{eq:forecast}
+\end{equation}
+demeaned across stocks, where $j(k)$ is mode $k$'s band. The model implies two testable
+hypotheses:
+\begin{description}[nosep,font=\normalfont\itshape]
+  \item[H1 (structure).] $\beta_j$ increases with the band's mean eigenvalue $\bar\lambda_j$. If
+        $a > 0$, the share of underdamped bands also increases with $\bar\lambda_j$.
+  \item[H2 (value).] The forecast \eqref{eq:forecast} predicts returns beyond simpler models and beyond
+        random networks, and is profitable after costs.
+\end{description}
+
+% =====================================================================
+\section{Data and sample}
+\label{sec:data}
+
+\subsection{Sources}
+
 \begin{itemize}[nosep]
-  \item Development used only 1997--2014; any analysis function refused a later date.
-  \item Before the test, the configuration, the decision log (48 documented choices), the proposal
-        and all source files were SHA-256 hashed into a freeze record.
-  \item The out-of-sample runner checks those hashes and creates a lock file that is never deleted,
-        so the test cannot be run twice.
-  \item A first attempt failed on a network error before any post-2014 data was downloaded. Its lock
-        was removed with the authors' approval, and the attempt is logged in the repository. The
-        second attempt is the result reported here.
+  \item \textbf{CRSP daily stock file}, 1997--2024: common shares (SHRCD 10 or 11) on NYSE, AMEX
+        and Nasdaq. The 1997--2014 development pull has 23.5 million daily rows. Exchange codes,
+        share codes and SIC codes come from the names history valid on each date.
+  \item \textbf{CRSP delisting returns}: the delisting return is compounded with the last day's
+        return. A missing delisting return with a performance code (500--599) is set to $-30\%$
+        \citep{shumway1997}, and any other missing value to 0. The development pull has 11,327
+        delisting records.
+  \item \textbf{CRSP--Compustat merged links}: a link is valid only between its start and end
+        dates (a missing end date means it is still active), with link type LC or LU and primary
+        flag P or C. The development pull has 31,656 links.
+  \item \textbf{TNIC-3} \citep{hp2016}: pairwise similarity scores by fiscal year. Year $y$ is used
+        only from July~1 of year $y+1$, to allow for 10-K filing lags. The edge weight is the file's
+        score, symmetrized by the maximum over the two directions.
+  \item \textbf{Factors}: the market, the five \citet{ff2015} factors, momentum and short-term
+        reversal, from Kenneth French's data library.
 \end{itemize}
 
-\section{Results}
+\subsection{Weekly panel and universe}
+
+Weeks run Saturday to Friday. The rebalance date is the week's last trading day. Weekly returns
+are sums of daily log total returns, and a week is missing if any daily return in it is missing.
+Each week, eligible stocks are ranked by market capitalization ($|\text{PRC}| \times
+\text{SHROUT}$). A stock is eligible if it has at least 52 weekly returns up to that date. The top
+500 are kept, and stocks with no TNIC peer among those 500 are then dropped. We do not backfill below
+rank 500, because ``a peer inside the universe'' would otherwise be circular.
 
 \begin{table}[ht]
 \centering
-\caption{In-sample preview and out-of-sample verdict. Net figures at 10~bps one-way.}
-\label{tab:results}
-\begin{tabular}{lcc}
+\caption{Sample construction, development period (1997--2014).}
+\label{tab:sample}
+\begin{tabular}{lr}
 \toprule
- & In-sample 2003--2014 & Out-of-sample 2015--2024 \\
- & (preview) & (verdict) \\
-\midrule
-$\beta$-on-$\bar\lambda$ slope (NW $t$) & $+0.0150$ (5.12) & $-0.0029$ ($-2.16$) \\
-Mean $\hat a$ & 0.118 & 0.131 \\
-Underdamped share & 0 in every band & condition not met ($\hat a < 1/7$) \\
-Net Sharpe & $-0.61$ & 0.04 \\
-Random-graph 95th pct (MS / ER) & $-0.54$ / $-0.55$ & 0.13 / 0.11 \\
-Alpha $t$-stat & $-3.92$ & $-0.52$ \\
-NW $t$ vs first-order / panel / own reversal & $-0.46$ / $-1.45$ / 0.85 & 0.31 / 1.82 / 2.95 \\
-\midrule
-Verdict & all four not on track & \textbf{all four fail} \\
+TNIC firm-years matched to a PERMNO (pooled) & 93.7\% \\
+\quad range by year & 90.5\%--97.5\% \\
+Top-500 stocks with no TNIC peer in the universe, per week & 9\%--15\% \\
+Universe size per week & 425--453 \\
+Graph nodes per week (min / median / max) & 424 / 440 / 452 \\
+Weeks below 400 stocks & 0 \\
+Node-weeks dropped for missing residual & 538 \\
+Node-weeks with $u_{t+1}$ set to $u_t$ (no next-week return) & 186 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:results} reports the results. The underdamped test applies only when $\hat a$ exceeds
-its no-predictability value of $1/7$; it does not apply out of sample ($\hat a = 0.131$).
+No gvkey maps to two PERMNOs over overlapping valid windows, and no PERMNO to two gvkeys, so the
+link tie-break rule is never used. Table~\ref{tab:sample} summarizes the sample.
 
-\paragraph{Structure.}
-In sample, $\beta$ rose with $\lambda$ in a strongly significant way. Out of sample the sign
-reversed, and the reversal is itself significant at conventional levels. The in-sample pattern did
-not survive. No band was ever underdamped: the gaps fade and never ring.
+\subsection{Residual gaps}
 
-\paragraph{Trading.}
-The strategy beats only own-stock reversal out of sample. It earns no alpha and sits below the
-random-graph nulls. Gross of costs it was weak even in sample (Sharpe 0.12), with a breakeven cost of
-$-3$~bps.
+Each week, each stock's weekly excess log return is regressed on the market excess return and the
+return of its Fama--French 12 sector. The regression uses an intercept and the trailing 52 weeks,
+all of which are required. The sector return is value-weighted and leaves the stock itself out. The
+weekly residual excludes the intercept, and $u_{i,t}$ is the sum of the last four weekly residuals.
+The same betas, estimated at $t$, are used for $u_{t-1}$, $u_t$ and $u_{t+1}$.
 
-\paragraph{Network.}
-Rewired and random graphs with the same nodes and edge counts match or beat the TNIC graph in both
-periods. Whatever predictability exists does not come from which firms are linked to which.
+% =====================================================================
+\section{Strategy, baselines and evaluation}
+\label{sec:eval}
 
+\subsection{Portfolio construction and costs}
+
+At each Friday close the model forecasts $\hat f_t$. The portfolio goes \emph{long} the top
+quintile of forecasts and \emph{short} the bottom quintile, equal-weighted at \$1 per leg, with ties
+broken by PERMNO. Trades execute at the next trading day's close. Holding-period returns compound
+CRSP daily total returns, including delisting returns, until the next execution date. Turnover in
+period $k$ is $\sum_i |w_{i,k} - h_{i,k}|$, where $h_{i,k}$ is the previous book after a week of
+drift, rescaled to \$1 per leg. Costs are 10~bps one-way times turnover (main case), with 0 and
+20~bps reported. Sharpe ratios are annualized with 52 periods per year.
+
+\subsection{Baselines}
+
+Every baseline goes through the same backtest:
+\begin{enumerate}[nosep,label=(\arabic*)]
+  \item \emph{First-order}: equation~\eqref{eq:band} with $a_j = 0$ (pure band-level reversion).
+  \item \emph{Panel}: one pooled $\Delta u_{t+1} = a\,\Delta u_t - b\,L_t u_t$ across all stocks,
+        with no band structure.
+  \item \emph{Own-stock reversal}: $\Delta u_{t+1} = a\,\Delta u_t$, pooled.
+  \item \emph{Sector reversal}: minus the stock's return in excess of its FF12 sector mean.
+  \item \emph{Correlation graph}: the full model on a graph linking each stock to its 10 most
+        positively correlated stocks over the trailing 52 weeks.
+\end{enumerate}
+Two robustness variants of the main strategy are reported: execution delayed by one more trading
+day, and signal-proportional weights instead of quintiles.
+
+\subsection{Random-graph nulls}
+
+To test whether TNIC's specific links matter, the full model is re-run on 100
+\emph{Maslov--Sneppen} rewirings \citep{ms2002}. These preserve each node's exact degree and the set
+of edge weights, using 10 attempted swaps per edge. It is also re-run on 100 \emph{Erd\H{o}s--R\'enyi}
+graphs \citep{er1959} with the same nodes and edge count and randomly reassigned weights. Random
+graphs are drawn once per in-force TNIC year on that year's edges and restricted to each week's
+universe.
+
+\subsection{Pre-registered pass/fail tests}
+
+Table~\ref{tab:tests} lists the four tests. All four must pass. They are judged on 2015--2024 only;
+in-sample values are a preview.
+
+\begin{table}[ht]
+\centering
+\caption{Pre-registered tests (all required).}
+\label{tab:tests}
+\begin{tabular}{p{0.2\linewidth}p{0.72\linewidth}}
+\toprule
+Test & Pass condition \\
+\midrule
+1. Structure & Mean weekly cross-band slope of $\beta_j$ on $\bar\lambda_j$ is positive, with
+Newey--West $t \ge 2$ (156 lags, since estimation windows overlap). If $\hat a$ exceeds its
+no-predictability value $1/(2k-1)$ (Section~\ref{sec:trap}), the slope of the underdamped share on
+$\bar\lambda_j$ across bands must also be positive. \\
+2. Beats simpler & Weekly net-return difference against each of baselines (1)--(3) has Newey--West
+$t \ge 2$. \\
+3. Network matters & Net Sharpe exceeds the 95th percentile of both random-graph null
+distributions. \\
+4. Economically real & Net Sharpe $\ge 0.5$ and positive alpha on the FF5, momentum and short-term
+reversal factors. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Newey--West \citep{nw1987} lags for weekly return series follow the $\lfloor 4(T/100)^{2/9}\rfloor$
+rule. A supplementary \citet{hlz2016} check of alpha $t \ge 3$ is reported but is not part of the
+verdict.
+
+% =====================================================================
+\section{Research protocol}
+\label{sec:protocol}
+
+\paragraph{Sealed test period.} During development, every analysis function refused any end date on
+or after 1 January 2015. Every database query carried a date bound inside the SQL, and downloaded
+files containing later rows were truncated in memory before use. A test scanned all reports for later
+dates.
+
+\paragraph{Decision log.} Every choice the proposal left open was recorded with its reason before
+use, 48 in all. Examples are the delisting rule, the band tie rule, the TNIC timing and the Newey--West
+lag choices. One was adopted after the in-sample review and before the freeze: comparing $\hat a$
+against its no-predictability value rather than zero (Section~\ref{sec:trap}). It was chosen on
+measurement grounds, and the in-sample preview was deliberately not re-run under it.
+
+\paragraph{Freeze and single run.} The configuration, the decision log, the proposal and all source
+files were hashed (SHA-256) into a freeze record tied to a version-control commit. The out-of-sample
+runner verifies every hash and refuses to start if any file changed. It then creates a lock file
+that is never deleted, so a second run is refused. Only while that lock exists does it lift the seal
+to 31 December 2024.
+
+\paragraph{Rehearsal and attempts.} The full freeze-and-run sequence was first rehearsed on a seeded
+synthetic market (Appendix~\ref{app:synthetic}). The first real attempt failed at the database
+connection because of a network block, before any post-2014 data was downloaded. Its lock was
+removed with the authors' approval, and the attempt is logged in the repository. The second attempt
+produced the results below.
+
+% =====================================================================
+\section{In-sample results (2003--2014)}
+\label{sec:insample}
+
+\subsection{Band estimates}
+
+\begin{table}[ht]
+\centering
+\caption{Band estimates of equation~\eqref{eq:band}, averaged over 626 weekly rolling windows,
+2003--2014. Reference values under pure noise: $a = 1/7 \approx 0.143$, $\beta = 2/7 \approx 0.286$,
+first-order $\beta = 0.25$.}
+\label{tab:bands}
+\begin{tabular}{crrrrr}
+\toprule
+Band & $\bar\lambda$ & $a$ & $\beta$ & $\beta$ (first-order) & Underdamped share \\
+\midrule
+0 & 0.088 & 0.114 & 0.289 & 0.257 & 0.00 \\
+1 & 0.520 & 0.121 & 0.290 & 0.256 & 0.00 \\
+2 & 0.839 & 0.123 & 0.289 & 0.255 & 0.00 \\
+3 & 0.970 & 0.128 & 0.289 & 0.254 & 0.00 \\
+4 & 1.026 & 0.111 & 0.299 & 0.267 & 0.00 \\
+5 & 1.079 & 0.128 & 0.298 & 0.263 & 0.00 \\
+6 & 1.140 & 0.100 & 0.296 & 0.267 & 0.00 \\
+7 & 1.228 & 0.117 & 0.300 & 0.267 & 0.00 \\
+8 & 1.379 & 0.122 & 0.301 & 0.266 & 0.00 \\
+9 & 1.749 & 0.120 & 0.315 & 0.280 & 0.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:bands} reports the estimates. Three features stand out.
+\begin{itemize}[nosep]
+  \item $\beta$ rises gently with $\bar\lambda$, from 0.289 to 0.315. The mean weekly slope is 0.0150
+        with Newey--West $t = 5.12$ (Figure~\ref{fig:beta}).
+  \item $a$ is positive in every band (mean 0.118), but no band is underdamped in any week. With
+        $a \approx 0.12$ and $\beta \approx 0.29$, $(1 + a - \beta)^2 \approx 0.69$ exceeds
+        $4a \approx 0.47$.
+  \item The levels of $a$, $\beta$ and first-order $\beta$ all sit close to the pure-noise values
+        derived in Section~\ref{sec:trap}.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.7\linewidth]{insample_beta_vs_lambda.png}
+\caption{Band coefficient $\beta_j$ against mean eigenvalue $\bar\lambda_j$, in sample.}
+\label{fig:beta}
+\end{figure}
+
+\subsection{Trading performance}
+
+\begin{table}[ht]
+\centering
+\caption{In-sample backtest, 2003--2014 (624 weeks). Sharpe ratios annualized; alpha per week on
+FF5 + momentum + short-term reversal, net of 10~bps.}
+\label{tab:backtest}
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+Model & Turnover & SR 0 bps & SR 10 bps & SR 20 bps & Alpha ($t$) & Breakeven (bps) \\
+\midrule
+Strategy & 1.30 & 0.12 & $-0.61$ & $-1.35$ & $-0.0017$ ($-3.92$) & $-3.0$ \\
+(1) First-order & 1.62 & 0.38 & $-0.56$ & $-1.50$ & $-0.0015$ ($-4.48$) & 0.4 \\
+(2) Panel & 1.42 & 0.59 & $-0.52$ & $-1.62$ & $-0.0011$ ($-4.09$) & 2.3 \\
+(3) Own reversal & 3.16 & 0.98 & $-1.12$ & $-3.21$ & $-0.0018$ ($-3.98$) & 4.3 \\
+(4) Sector reversal & 3.19 & 1.12 & $-0.53$ & $-2.17$ & $-0.0014$ ($-2.77$) & 5.5 \\
+(5) Correlation graph & 1.30 & 0.19 & $-0.55$ & $-1.30$ & $-0.0016$ ($-3.80$) & $-1.9$ \\
+Strategy, skip a day & 1.30 & $-0.03$ & $-0.75$ & $-1.47$ & $-0.0020$ ($-4.41$) & $-5.2$ \\
+Strategy, signal-weighted & 1.18 & 0.02 & $-0.67$ & $-1.35$ & $-0.0017$ ($-4.36$) & $-4.2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:backtest} shows that nothing is profitable after costs.
+\begin{itemize}[nosep]
+  \item The strategy's gross Sharpe ratio is 0.12, and its breakeven cost is negative: once
+        short-term reversal is controlled for, alpha is negative even before costs.
+  \item The simple reversal baselines (3) and (4) have the highest gross Sharpe ratios, 0.98 and
+        1.12. But they trade about 3.2 times the book each week, and costs remove all of it.
+  \item Neither robustness variant helps.
+\end{itemize}
+
+\subsection{Random-graph nulls and fit}
+
+On the 100 Maslov--Sneppen rewirings, net Sharpe has median $-0.59$ and 95th percentile $-0.54$. On
+the 100 Erd\H{o}s--R\'enyi graphs, the median is $-0.60$ and the 95th percentile $-0.55$. The TNIC
+strategy ($-0.61$) sits at the null median. A distributional fit check (Wasserstein distance between
+out-of-window forecasts and realized changes) favours the oscillator over the first-order model in
+all ten bands. The margin is only 2--3\% (e.g.\ band 0: 0.0315 against 0.0323).
+
+\subsection{In-sample preview of the tests}
+
+\begin{itemize}[nosep]
+  \item \emph{Test 1}: not on track. The slope clears $t \ge 2$, but under the rule in force at
+        preview time ($\hat a > 0$) the flat underdamped share fails.
+  \item \emph{Test 2}: not on track. The differences against baselines (1)--(3) have $t$ of
+        $-0.46$, $-1.45$ and $0.85$.
+  \item \emph{Test 3}: not on track.
+  \item \emph{Test 4}: not on track.
+\end{itemize}
+
+% =====================================================================
+\section{Out-of-sample results (2015--2024)}
+\label{sec:oos}
+
+\begin{table}[ht]
+\centering
+\caption{The pre-registered verdict, 2015--2024 (520 weeks), with the in-sample preview alongside.
+Net of 10~bps.}
+\label{tab:oos}
+\small
+\begin{tabular}{llll}
+\toprule
+Test & Quantity & In-sample & Out-of-sample \\
+\midrule
+1. Structure & $\beta$-on-$\bar\lambda$ slope (NW $t$) & 0.0150 (5.12) & $-0.0029$ ($-2.16$) \\
+ & Mean $\hat a$ (reference $1/7 = 0.143$) & 0.118 & 0.131 \\
+ & Underdamped-share slope & 0.000 & $-0.001$ (not required) \\
+2. Beats simpler & NW $t$ vs (1) first-order & $-0.46$ & 0.31 \\
+ & NW $t$ vs (2) panel & $-1.45$ & 1.82 \\
+ & NW $t$ vs (3) own reversal & 0.85 & 2.95 \\
+3. Network & Net Sharpe & $-0.61$ & 0.04 \\
+ & 95th pct, Maslov--Sneppen & $-0.54$ & 0.13 \\
+ & 95th pct, Erd\H{o}s--R\'enyi & $-0.55$ & 0.11 \\
+4. Economic & Net Sharpe & $-0.61$ & 0.04 \\
+ & Alpha per week ($t$) & $-0.0017$ ($-3.92$) & $-0.0003$ ($-0.52$) \\
+\midrule
+Verdict & & all not on track & \textbf{all four fail} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:oos} gives the verdict.
+\begin{itemize}[nosep]
+  \item \emph{Test 1 fails.} The slope of $\beta$ on $\bar\lambda$ turns negative, and the reversal
+        is itself significant at the 5\% level. Mean $\hat a$ (0.131) is below its pure-noise value,
+        so the underdamped condition does not apply.
+  \item \emph{Test 2 fails.} The strategy beats own-stock reversal ($t = 2.95$) but not the
+        first-order or panel models.
+  \item \emph{Test 3 fails.} The net Sharpe of 0.04 is below both null 95th percentiles.
+  \item \emph{Test 4 fails.} The Sharpe ratio is far below 0.5, and alpha is indistinguishable from
+        zero. The HLZ $t \ge 3$ check also fails.
+\end{itemize}
+Net performance is better than in sample ($0.04$ against $-0.61$), but the random-graph nulls
+improved by more.
+
+% =====================================================================
 \section{A mechanical trap: overlapping cumulative residuals}
 \label{sec:trap}
 
-Let $u_t$ be a $k$-week sum of i.i.d.\ unit-variance shocks. Then $u_t$ and $u_{t+1}$ share $k-1$
-shocks, and
-\begin{gather*}
-  \operatorname{Var}(u) = k, \qquad \operatorname{Var}(\Delta u) = 2, \qquad
-  \operatorname{Cov}(\Delta u_t, u_t) = 1, \\
-  \operatorname{Cov}(\Delta u_{t+1}, \Delta u_t) = 0, \qquad
-  \operatorname{Cov}(\Delta u_{t+1}, u_t) = -1.
-\end{gather*}
-Solving the normal equations of $\Delta u_{t+1} = a\,\Delta u_t - \beta\, u_t$ gives
+\begin{proposition}
+Let $e_t$ be i.i.d.\ with unit variance and $u_t = \sum_{s=0}^{k-1} e_{t-s}$ a $k$-period sum. In
+the population regression $\Delta u_{t+1} = a\,\Delta u_t - \beta\, u_t + \eta_{t+1}$,
 \begin{equation}
   a = \frac{1}{2k-1}, \qquad \beta = \frac{2}{2k-1},
   \label{eq:nopred}
 \end{equation}
-and a first-order fit without the $\Delta u_t$ term gives $\beta = 1/k$. The same algebra holds per
-eigenmode, because the projection is linear.
+and in the first-order regression $\Delta u_{t+1} = -\beta\, u_t + \eta_{t+1}$, $\beta = 1/k$.
+\end{proposition}
 
-For $k = 4$ these are $a = 0.143$, $\beta = 0.286$ and first-order $\beta = 0.25$. The in-sample
-estimates in every band sit close to them: $a \approx 0.10$--$0.13$, $\beta \approx 0.29$--$0.31$ and
-first-order $\beta \approx 0.25$--$0.28$. Out of sample, mean $\hat a$ is 0.131. A simulation test in
-the repository reproduces the values.
+\begin{proof}
+Since $\Delta u_{t+1} = e_{t+1} - e_{t+1-k}$,
+\[
+  \operatorname{Var}(u_t) = k, \quad \operatorname{Var}(\Delta u_t) = 2, \quad
+  \operatorname{Cov}(\Delta u_t, u_t) = 1, \quad
+  \operatorname{Cov}(\Delta u_{t+1}, \Delta u_t) = 0, \quad
+  \operatorname{Cov}(\Delta u_{t+1}, u_t) = -1 .
+\]
+The normal equations for $(a, -\beta)$ are
+\[
+  \begin{pmatrix} 2 & 1 \\ 1 & k \end{pmatrix}
+  \begin{pmatrix} a \\ -\beta \end{pmatrix}
+  = \begin{pmatrix} 0 \\ -1 \end{pmatrix},
+\]
+with determinant $2k - 1$, which gives \eqref{eq:nopred}. For the first-order regression,
+$-\beta = \operatorname{Cov}(\Delta u_{t+1}, u_t)/\operatorname{Var}(u_t) = -1/k$.
+\end{proof}
 
-\paragraph{Implication.}
-In this design, $\hat a > 0$ is not evidence of a second-order term, and $\beta > 0$ is not evidence
-of peer-driven reversion: both hold by construction. Only differences across bands are informative,
-because overlap shifts every band equally. Even that cross-band slope did not survive out of sample.
-We adopted this reading before the test. The pass/fail threshold for $\hat a$ was moved from 0 to
-$1/7$ without re-running the in-sample preview, and the change made no difference to the
-out-of-sample verdict.
+The projection $c_{k,t} = v_k^\top u_t$ is linear, so the same values hold mode by mode whenever the
+weekly residuals are i.i.d. For $k = 4$, $a = 1/7 \approx 0.143$, $\beta = 2/7 \approx 0.286$ and
+first-order $\beta = 1/4$. A simulation with 400,000 draws in the project's test suite reproduces
+these values to within 0.005.
 
-\section{Conclusion}
+\paragraph{Implications.}
+\begin{itemize}[nosep]
+  \item With overlapping sums, $\hat a > 0$ is not evidence of momentum in gap changes, and
+        $\hat\beta > 0$ is not evidence of reversion. Both hold by construction.
+  \item The underdamped condition \eqref{eq:underdamped} is judged against levels the overlap sets:
+        at $(1/7, 2/7)$ it gives $(1 + a - \beta)^2 = 0.73 > 4a = 0.57$, so pure noise is overdamped.
+  \item Overlap shifts every band by the same amount, so only cross-band differences, such as the
+        slope in Test~1, carry information. Newey--West errors handle the serial correlation, but not
+        the shift in levels.
+  \item In our data the estimated levels ($a \approx 0.10$--$0.13$, $\beta \approx 0.29$--$0.31$)
+        are close to the noise values. The model's apparent fit mostly reflects the construction of
+        $u$.
+\end{itemize}
+Non-overlapping sampling removes the problem but cuts the effective sample by a factor of $k$. We
+kept the proposal's definition and changed the benchmark instead.
 
-On the TNIC Laplacian, for large US stocks, we find no evidence that peer return gaps ring, and no
-evidence that mean reversion depends on network structure in a stable way. The network does not
-improve on random graphs as a trading signal. The in-sample structural result ($t = 5.1$) is a
-cautionary example in the sense of \citet{hlz2016} and \citet{mp2016}: it was strongly significant by
-conventional standards and still reversed. Researchers who use rolling multi-week returns as the
-state variable in autoregressive models should benchmark coefficient levels against
-equation~\eqref{eq:nopred}, not against zero.
+% =====================================================================
+\section{Discussion}
+\label{sec:discussion}
 
+\paragraph{Why the model fails.} Three findings explain the result together.
+\begin{itemize}[nosep]
+  \item Most of the measured dynamics come from how $u$ is constructed (Section~\ref{sec:trap}).
+  \item The small remaining structure, the $\beta$--$\lambda$ slope, does not persist.
+  \item Whatever predictability the forecast has is not specific to TNIC links: random graphs, and
+        even a return-correlation graph, do as well.
+\end{itemize}
+Weekly rebalancing then turns a weak signal into a loss: every model loses money at 10~bps.
+
+\paragraph{Significant in-sample, reversed out of sample.} The $t = 5.12$ in-sample slope would pass
+both the conventional and the \citet{hlz2016} thresholds. That it reversed shows the value of a
+sealed test. Newey--West $t$-statistics with heavily overlapping 156-week windows give the effective
+sample size of roughly four independent windows in twelve years. They may overstate precision even
+with long lag truncation.
+
+\paragraph{What remains open.} Our results do not rule out peer effects. They rule out this
+specification: weekly, large caps, four-week residual sums, Laplacian bands on TNIC-3. Monthly peer
+momentum \citep{hp2018} is a different and better-supported mechanism that this design does not test.
+
+% =====================================================================
 \section{Limitations}
 \label{sec:limits}
 
 \begin{itemize}[nosep]
-  \item The CCM link table is today's version, not an as-of vintage.
-  \item About 6\% of TNIC firm-years have no valid PERMNO link, and 9--15\% of the top 500 stocks
-        drop out each week for lack of a peer.
-  \item The universe is large caps only, and results may differ among smaller firms. The 4-week
-        horizon, 10 bands and quintile book were fixed in advance, and other choices are untested.
-        Testing them on 2015--2024 now would not be a clean test.
-  \item The synthetic market used to check the code did not exercise the graph well. It verifies code
-        paths, not power.
-  \item One test period gives one draw. The negative verdict is clean but says little about
-        statistical power against small effects.
+  \item \emph{Link vintage.} The CRSP--Compustat link table is today's version, not as-of dated.
+  \item \emph{Coverage.} About 6\% of TNIC firm-years lack a valid link, and 9--15\% of the top 500
+        stocks drop out each week for lack of a peer in the universe.
+  \item \emph{Universe.} Large caps only; peer effects may be stronger among smaller, less followed
+        firms, where costs are also higher.
+  \item \emph{Fixed design.} The four-week horizon, ten bands, quintile book and cost levels were
+        fixed in advance. Other choices are untested, and testing them on 2015--2024 now would not be
+        clean.
+  \item \emph{Validation.} The synthetic market used to check the code did not exercise the graph
+        well (Appendix~\ref{app:synthetic}). It verifies the code, not the statistical power.
+  \item \emph{Power.} One test period gives one draw. The verdict is clean, but it says little
+        about small effects.
 \end{itemize}
 
-\section*{Reproducibility}
+% =====================================================================
+\section{Conclusion}
+\label{sec:conclusion}
 
-Code, configuration, all 48 decisions, the freeze record, the run lock and the attempt log are in the
+We pre-registered and ran once a test of whether peer return gaps on the TNIC network ring or fade.
+They fade, the network adds nothing over random graphs, and the strategy does not pay after costs.
+The in-sample structure that motivated the model reversed out of sample. Much of what looked like
+oscillator dynamics comes from overlapping cumulative returns, which produce coefficients of
+$1/(2k-1)$ and $2/(2k-1)$ from pure noise. Researchers using rolling multi-period returns in
+autoregressions should test against these values rather than zero.
+
+\section*{Data and code availability}
+
+Code, configuration, the decision log, the freeze record, the run lock and the attempt log are in the
 project repository. CRSP, Compustat--CCM and TNIC data are not included, for licensing reasons. Every
-step can be rehearsed on the included synthetic generator.
+step can be rehearsed on the included synthetic market generator.
 
-\begin{thebibliography}{9}
+% =====================================================================
+\appendix
+
+\section{Code validation on a synthetic market}
+\label{app:synthetic}
+
+A seeded synthetic market (300 firms, 2005--2014, ten industries, true $a = 0.3$ and $b = 0.5$) is
+written in the same file formats as the real data. It has the same quirks as CRSP: late entries,
+delistings with missing returns, negative prices, mid-sample link changes and isolated firms. The full
+pipeline ran on it unchanged.
+\begin{itemize}[nosep]
+  \item It recovered $a$ near its true value (band means 0.22--0.33) and a positive
+        $\beta$--$\lambda$ slope ($t = 25.1$).
+  \item The slope was only 0.07, not the true 0.5. The generator applies equation~\eqref{eq:osc} to
+        gap levels, while the pipeline measures four-week sums.
+  \item The synthetic strategy reached a net Sharpe ratio of 14, but random graphs reached 13.5.
+\end{itemize}
+The generator therefore validates the code path, timing and point-in-time rules, but it is not a
+benchmark for the size of real effects. A full rehearsal of the freeze and sealed run on a longer
+synthetic market completed without error before the real run.
+
+\section{Selected implementation choices}
+\label{app:decisions}
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{p{0.28\linewidth}p{0.64\linewidth}}
+\toprule
+Choice & Rule \\
+\midrule
+Rebalance date & Last trading day of each Saturday--Friday week \\
+Weekly return & Sum of daily log total returns; missing if any day is missing \\
+Delisting & Compounded with that day's return; missing performance delisting $= -30\%$ \\
+TNIC timing & Fiscal year $y$ in force from July~1 of $y+1$ \\
+Edge weight & TNIC score, $W_{ij} = \max(s_{ij}, s_{ji})$ \\
+Null modes & Included in band 0, as in equation~\eqref{eq:forecast} \\
+Band ties & Eigenvalues within $10^{-10}$ go to the lowest band of their group \\
+Estimation window & Weeks $t-156$ to $t-1$; full 156 weeks required \\
+Missing $u_{t+1}$ & Set to $u_t$ ($\Delta u = 0$); counts logged \\
+Slope $t$-statistic & Newey--West, 156 lags \\
+Return $t$-statistics & Newey--West, $\lfloor 4(T/100)^{2/9}\rfloor$ lags \\
+Random graphs & One draw per TNIC year; seeds fixed in advance \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\begin{thebibliography}{99}
+
+\bibitem[Ali and Hirshleifer(2020)]{ah2020}
+U.~Ali and D.~Hirshleifer.
+\newblock Shared analyst coverage: Unifying momentum spillover effects.
+\newblock \emph{Journal of Financial Economics}, 136(3):649--675, 2020.
+
+\bibitem[Chung(1997)]{chung1997}
+F.~R.~K. Chung.
+\newblock \emph{Spectral Graph Theory}.
+\newblock CBMS Regional Conference Series in Mathematics 92. American Mathematical Society, 1997.
+
+\bibitem[Cohen and Frazzini(2008)]{cf2008}
+L.~Cohen and A.~Frazzini.
+\newblock Economic links and predictable returns.
+\newblock \emph{Journal of Finance}, 63(4):1977--2011, 2008.
 
 \bibitem[Erd\H{o}s and R\'enyi(1959)]{er1959}
 P.~Erd\H{o}s and A.~R\'enyi.
@@ -227,6 +688,11 @@ E.~F. Fama and K.~R. French.
 \newblock A five-factor asset pricing model.
 \newblock \emph{Journal of Financial Economics}, 116(1):1--22, 2015.
 
+\bibitem[Harvey(2017)]{harvey2017}
+C.~R. Harvey.
+\newblock Presidential address: The scientific outlook in financial economics.
+\newblock \emph{Journal of Finance}, 72(4):1399--1440, 2017.
+
 \bibitem[Harvey et~al.(2016)]{hlz2016}
 C.~R. Harvey, Y.~Liu, and H.~Zhu.
 \newblock \ldots{} and the cross-section of expected returns.
@@ -236,6 +702,31 @@ C.~R. Harvey, Y.~Liu, and H.~Zhu.
 G.~Hoberg and G.~Phillips.
 \newblock Text-based network industries and endogenous product differentiation.
 \newblock \emph{Journal of Political Economy}, 124(5):1423--1465, 2016.
+
+\bibitem[Hoberg and Phillips(2018)]{hp2018}
+G.~Hoberg and G.~Phillips.
+\newblock Text-based industry momentum.
+\newblock \emph{Journal of Financial and Quantitative Analysis}, 53(6):2355--2388, 2018.
+
+\bibitem[Hou et~al.(2020)]{hxz2020}
+K.~Hou, C.~Xue, and L.~Zhang.
+\newblock Replicating anomalies.
+\newblock \emph{Review of Financial Studies}, 33(5):2019--2133, 2020.
+
+\bibitem[Jegadeesh(1990)]{jegadeesh1990}
+N.~Jegadeesh.
+\newblock Evidence of predictable behavior of security returns.
+\newblock \emph{Journal of Finance}, 45(3):881--898, 1990.
+
+\bibitem[Lee et~al.(2019)]{lsww2019}
+C.~M.~C. Lee, S.~T. Sun, R.~Wang, and R.~Zhang.
+\newblock Technological links and predictable returns.
+\newblock \emph{Journal of Financial Economics}, 132(3):76--96, 2019.
+
+\bibitem[Lehmann(1990)]{lehmann1990}
+B.~N. Lehmann.
+\newblock Fads, martingales, and market efficiency.
+\newblock \emph{Quarterly Journal of Economics}, 105(1):1--28, 1990.
 
 \bibitem[Maslov and Sneppen(2002)]{ms2002}
 S.~Maslov and K.~Sneppen.
@@ -247,11 +738,26 @@ R.~D. McLean and J.~Pontiff.
 \newblock Does academic research destroy stock return predictability?
 \newblock \emph{Journal of Finance}, 71(1):5--32, 2016.
 
+\bibitem[Menzly and Ozbas(2010)]{mo2010}
+L.~Menzly and O.~Ozbas.
+\newblock Market segmentation and cross-predictability of returns.
+\newblock \emph{Journal of Finance}, 65(4):1555--1580, 2010.
+
+\bibitem[Moskowitz and Grinblatt(1999)]{mg1999}
+T.~J. Moskowitz and M.~Grinblatt.
+\newblock Do industries explain momentum?
+\newblock \emph{Journal of Finance}, 54(4):1249--1290, 1999.
+
 \bibitem[Newey and West(1987)]{nw1987}
 W.~K. Newey and K.~D. West.
 \newblock A simple, positive semi-definite, heteroskedasticity and autocorrelation consistent
   covariance matrix.
 \newblock \emph{Econometrica}, 55(3):703--708, 1987.
+
+\bibitem[Shuman et~al.(2013)]{shuman2013}
+D.~I Shuman, S.~K. Narang, P.~Frossard, A.~Ortega, and P.~Vandergheynst.
+\newblock The emerging field of signal processing on graphs.
+\newblock \emph{IEEE Signal Processing Magazine}, 30(3):83--98, 2013.
 
 \bibitem[Shumway(1997)]{shumway1997}
 T.~Shumway.

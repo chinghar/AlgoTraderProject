@@ -27,7 +27,7 @@ Each week, the universe is the 500 largest eligible stocks, minus those with no 
 
 **Estimation.** Per band j, a pooled OLS of Δc_{t+1} on Δc_t and c_t gives a_j and β_j. It is re-estimated weekly on a rolling 156-week window.
 
-**Strategy.** The model forecasts each stock's next-week gap change. The book goes long the bottom quintile and short the top, equal-weighted at $1 per leg. The signal is set at Friday's close and executed at the next trading day's close. Costs are 10 bps one-way on actual turnover, with 0 and 20 bps reported for comparison.
+**Strategy.** The model forecasts each stock's next-week gap change. The book goes long the top quintile of forecasts and short the bottom, equal-weighted at $1 per leg. The signal is set at Friday's close and executed at the next trading day's close. Costs are 10 bps one-way on actual turnover, with 0 and 20 bps reported for comparison.
 
 **Pre-registered tests (proposal §2.8), all four required:**
 1. Structure: the weekly cross-band slope of β_j on mean λ_j is positive with Newey–West t ≥ 2. If â exceeds its no-predictability value, the share of underdamped modes must also rise with λ.
