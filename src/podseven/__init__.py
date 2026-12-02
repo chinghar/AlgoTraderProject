@@ -1,4 +1,5 @@
 """POD 7: do peer return gaps on the TNIC Laplacian ring or fade?"""
+from contextlib import contextmanager
 from pathlib import Path
 
 import pandas as pd
@@ -18,12 +19,28 @@ def load_params(path=None, synthetic=False):
     return p
 
 
+_SEAL = {"open_until": None}  # set only inside unsealed(); only sealed_runner calls it (D42)
+
+
 def assert_in_sample(end):
-    """Hard rule 1: refuse any end date in the sealed out-of-sample period."""
+    """Hard rule 1: refuse any end date in the sealed out-of-sample period (unless inside unsealed())."""
     end = pd.Timestamp(end)
-    if end >= OOS_START:
+    lim = _SEAL["open_until"]
+    if end >= OOS_START and (lim is None or end > lim):
         raise ValueError(f"end={end.date()} is on/after {OOS_START.date()}: the out-of-sample period is sealed")
     return end
+
+
+@contextmanager
+def unsealed(lock_path, until):
+    """Lift the seal up to `until` while the sealed runner's one-time lock file exists (D42)."""
+    if not Path(lock_path).exists():
+        raise PermissionError(f"no out-of-sample lock at {lock_path}: only sealed_runner may unseal")
+    _SEAL["open_until"] = pd.Timestamp(until)
+    try:
+        yield
+    finally:
+        _SEAL["open_until"] = None
 
 
 def week_of(date):

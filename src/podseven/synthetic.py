@@ -11,6 +11,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from . import data
+
 SECTOR_SIC = [2000, 3711, 3300, 1311, 2810, 3570, 4813, 4911, 5311, 2834]  # one SIC in each FF12 group 1-10
 FACTOR_COLS = ["Mkt-RF", "SMB", "HML", "RMW", "CMA", "RF", "Mom", "ST_Rev"]
 
@@ -140,8 +142,10 @@ def write_raw(m, raw_dir, crsp_start_year):
     d = m["daily"]
     for y in range(crsp_start_year, d.date.dt.year.max() + 1):
         d[d.date.dt.year == y].reset_index(drop=True).to_parquet(raw / f"crsp_dsf_{y}.parquet")
-    m["delist"].to_parquet(raw / "crsp_dsedelist.parquet")
-    m["ccm"].to_parquet(raw / "ccm_lnkhist.parquet")
+    last = d.date.max()
+    for sfx in {"", data.cache_suffix(last)}:  # a market running past 2014 also gets the sealed runner's names
+        m["delist"].to_parquet(raw / f"crsp_dsedelist{sfx}.parquet")
+        m["ccm"].to_parquet(raw / f"ccm_lnkhist{sfx}.parquet")
     t = m["tnic"]
     body = "year\tgvkey1\tgvkey2\tscore\r\n" + "".join(
         f"{y}\t{g1}\t{g2}\t{'' if np.isnan(s) else f'{s:.6f}'}\r\n"

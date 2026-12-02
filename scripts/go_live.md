@@ -58,5 +58,13 @@ $PY -m podseven.freeze          # writes freeze/frozen_config.json; never overwr
 
 ## 5. Sealed out-of-sample run, 2015–2024 (team step, run once)
 
-**Not built yet.** It needs a way to lift the 2015 seal only after the freeze record verifies and
-a one-time lock is taken. Changing the seal needs the authors' sign-off. See the session-3 notes.
+```zsh
+$PY -m podseven.freeze --synthetic && $PY -m podseven.sealed_runner --synthetic   # rehearsal: own freeze + lock under data/synthetic/
+$PY -m podseven.sealed_runner               # the real run: once, ever
+```
+
+The runner first verifies the freeze record and refuses if any frozen file changed. It then creates
+`freeze/oos_run.lock`, which is never deleted, so a second run refuses. Only while that lock exists
+does it lift the seal to 2024-12-31. It pulls CRSP/CCM for 1997–2024 (delisting and CCM caches for
+this run get `_to2024` file names), runs the frozen pipeline, and writes the §2.8 verdict to
+`reports/oos_result.md` (D42).

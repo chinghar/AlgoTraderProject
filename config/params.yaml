@@ -68,6 +68,7 @@ pass_fail:                      # PDF §2.8
 
 paths:
   raw: data/raw
+  raw_oos: data/raw               # D42: real OOS pulls share the per-year CRSP caches
   processed: data/processed
   reports: reports
   freeze: freeze/frozen_config.json
@@ -75,6 +76,7 @@ paths:
 
 paths_synthetic:                # load_params(synthetic=True): never mixes with real data
   raw: data/synthetic/raw
+  raw_oos: data/synthetic/raw_oos # D42: a longer synthetic market, kept apart from the in-sample one
   processed: data/synthetic/processed
   reports: reports/synthetic
   freeze: data/synthetic/frozen_config.json

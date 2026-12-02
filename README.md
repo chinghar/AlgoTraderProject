@@ -3,7 +3,7 @@
 Research code for `POD_7_Proposal.pdf`. This repo covers the data layer, the spectral core, the
 in-sample estimation, the backtest with costs and all six baselines, the §2.8 evaluator and the
 freeze record. The out-of-sample period (2015 onward) is sealed: every analysis function refuses an
-end date on or after 2015-01-01. The sealed out-of-sample runner is not built yet.
+end date on or after 2015-01-01. The sealed out-of-sample runner lifts the seal once, only after a verified freeze (D42).
 
 The real-data path is the default. Every command also takes `--synthetic`, which runs the same code on
 a seeded synthetic market in `data/synthetic/` (reports in `reports/synthetic/`).
@@ -30,6 +30,7 @@ WRDS login comes only from the environment, never from this repo:
 | 2 estimation | `PYTHONPATH=src .venv/bin/python -m podseven.estimate` | `data/processed/{mode_stats,band_estimates,snapshot_log}.parquet`, `data/processed/eig/`, `reports/insample_structure.md`, `reports/insample_beta_vs_lambda.png` |
 | 3 backtest | `PYTHONPATH=src .venv/bin/python -m podseven.backtest` | `reports/insample_backtest.md` |
 | 4 freeze (team) | `PYTHONPATH=src .venv/bin/python -m podseven.freeze` | `freeze/frozen_config.json` |
+| 5 OOS run (team, once) | `PYTHONPATH=src .venv/bin/python -m podseven.sealed_runner` | `freeze/oos_run.lock`, `reports/oos_result.md` |
 | tests | `.venv/bin/python -m pytest` | PIT, spectral, residual, synthetic recovery, fit check, backtest gate, freeze |
 
 Phase 1 pulls CRSP daily data for 1997–2014 and the CCM links from WRDS. It also downloads
@@ -49,5 +50,6 @@ cached (DECISIONS.md D23). Delete a cached file in `data/raw/` to force it to be
 - `src/podseven/backtest.py`, `costs.py`, `baselines.py`: §2.5–2.7 backtest, costs, the six baselines
 - `src/podseven/passfail.py`: the four §2.8 tests
 - `src/podseven/freeze.py`: freeze record (§2.4)
+- `src/podseven/sealed_runner.py`: the one out-of-sample run (§2.4, §2.8)
 - `src/podseven/synthetic.py`: seeded synthetic market in the real on-disk formats
 - `config/params.yaml`: every parameter; `DECISIONS.md` explains each open choice

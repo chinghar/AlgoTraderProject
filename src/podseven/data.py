@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import ROOT, assert_in_sample, load_params, week_of
+from . import OOS_START, ROOT, assert_in_sample, load_params, week_of
 from .graph import tnic_year_in_force
 
 FRENCH_BASE = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/"
@@ -80,9 +80,14 @@ def pull_crsp_daily(db, p, end):
     return daily[daily.date <= end]
 
 
+def cache_suffix(end):
+    """In-sample caches keep their plain names; a pull reaching past 2014 (sealed runner only) gets its own file."""
+    return "" if pd.Timestamp(end) < OOS_START else f"_to{pd.Timestamp(end).year}"
+
+
 def pull_delist(db, p, end):
     end = assert_in_sample(end)
-    path = _dir(p, "raw") / "crsp_dsedelist.parquet"
+    path = _dir(p, "raw") / f"crsp_dsedelist{cache_suffix(end)}.parquet"
     if not path.exists():
         db.raw_sql(f"""
             select permno, dlstdt, dlret, dlstcd from {p['wrds']['crsp_library']}.dsedelist
@@ -92,10 +97,10 @@ def pull_delist(db, p, end):
     return d[d.dlstdt <= end]
 
 
-def pull_ccm(db, p):
-    """Raw CCM link history; validity rules are applied per date in links_on (D8)."""
-    path = _dir(p, "raw") / "ccm_lnkhist.parquet"
-    end = assert_in_sample(p["sample"]["data_end"])
+def pull_ccm(db, p, end=None):
+    """Raw CCM link history up to `end` (default data_end); validity rules are applied per date in links_on (D8)."""
+    end = assert_in_sample(p["sample"]["data_end"] if end is None else end)
+    path = _dir(p, "raw") / f"ccm_lnkhist{cache_suffix(end)}.parquet"
     if not path.exists():
         # hard rule 1 in SQL: links starting after `end` are not pulled; an end date after `end` is
         # stored as missing, which links_on already reads as "still active" (D8), so no date > end lands on disk
