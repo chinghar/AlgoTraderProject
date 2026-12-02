@@ -4,7 +4,7 @@
 
 ## Abstract
 
-We test whether return gaps between a firm and its product-market peers behave like a damped oscillator on the peer network. The network is the Hoberg–Phillips TNIC-3 graph, and gaps are decomposed into the eigenmodes of its normalized Laplacian. The model predicts that mean reversion strengthens with a mode's eigenvalue, and that some modes overshoot ("ring") rather than decay ("fade"). Every rule was fixed and hashed on 1997–2014 data before the 2015–2024 sample was opened, and the out-of-sample test was run once. The pre-registered verdict is negative on all four criteria. (1) The in-sample link between mean reversion and eigenvalue (Newey–West t = 5.1) reverses out of sample (t = −2.16). (2) The strategy does not beat two of three simpler forecasts. (3) Randomly rewired graphs do at least as well as the real network. (4) The net Sharpe ratio is 0.04 and the factor alpha is zero. We also show that a common construction, a trailing multi-week cumulative residual, fixes the regression coefficients at a = 1/(2k−1) and β = 2/(2k−1) under pure noise. With k = 4 that is 1/7 and 2/7, close to the estimates. Coefficient levels in this design therefore say little about peer dynamics.
+We test whether return gaps between a firm and its product-market peers behave like a damped oscillator on the peer network. The network is the Hoberg–Phillips TNIC-3 graph, and gaps are decomposed into the eigenmodes of its normalized Laplacian. The model predicts that mean reversion strengthens with a mode's eigenvalue, and that some modes overshoot ("ring") rather than decay ("fade"). Every rule was fixed and hashed on 1997–2014 data before the 2015–2024 sample was opened, and the out-of-sample test was run once. The pre-registered verdict is negative on all four criteria. (1) The in-sample link between mean reversion and eigenvalue (Newey–West t = 5.1) reverses out of sample (t = −2.16). (2) The strategy does not beat two of three simpler forecasts. (3) Randomly rewired graphs do at least as well as the real network. (4) The net Sharpe ratio is 0.04 and the factor alpha is zero. We also show that a common construction, a trailing multi-week cumulative residual, fixes the regression coefficients at a = 1/(2k−1) and β = 2/(2k−1) under pure noise. With k = 4 that is 1/7 and 2/7, close to the estimates. Coefficient levels in this design therefore say little about peer dynamics. A supplementary analysis, registered after the sealed run and confined to 1997–2014, finds that monthly TNIC peer momentum replicates in the full CRSP cross-section but earns no tradable return among the 2,000 largest stocks.
 
 ## 1. Question
 
@@ -76,13 +76,48 @@ Solving the normal equations of Δu_{t+1} = aΔu_t − βu_t gives a = 1/(2k−1
 
 For k = 4 these are a = 0.143, β = 0.286 and first-order β = 0.25. The in-sample estimates in every band sit close to them: a ≈ 0.10–0.13, β ≈ 0.29–0.31 and first-order β ≈ 0.25–0.28. Out of sample, mean â is 0.131. A simulation test in the repository reproduces the values.
 
+This is a concrete case of the construction-induced autocorrelation in multi-period returns that Nelson & Kim (1993) warn about; see also Richardson & Stock (1989) and Kim, Nelson & Startz (1991).
+
 **Implication.** In this design, "â > 0" is not evidence of a second-order term. "β > 0" is not evidence of peer-driven reversion. Both hold by construction. Only differences across bands are informative, because overlap shifts every band equally. Even that cross-band slope did not survive out of sample. We adopted this reading before the test (D45). The pass/fail threshold for â was moved from 0 to 1/7 without re-running the in-sample preview, and the change made no difference to the out-of-sample verdict.
 
-## 5. What we conclude
+## 5. Supplementary: monthly peer momentum on development data
 
-On the TNIC Laplacian, for large US stocks, we find no evidence that peer return gaps ring, and no evidence that mean reversion depends on network structure in a stable way. The network does not improve on random graphs as a trading signal. The in-sample structural result (t = 5.1) is a cautionary example: it was strongly significant by conventional standards and still reversed. Researchers who use rolling multi-week returns as the state variable in autoregressive models should benchmark coefficient levels against 1/(2k−1) and 2/(2k−1), not against zero.
+After the sealed run we tested the mechanism the literature supports, monthly peer *momentum* (Hoberg & Phillips 2018; Ali & Hirshleifer 2020). This is exploratory and uses only 1997–2014; Hoberg–Phillips' own sample (1997–2012) lies inside that window.
 
-## 6. Limitations
+**Protocol.**
+- Before any run, the variants, a carry-forward rule and a sealed test were written down and hashed (`paper2/candidates.md`).
+- The sealed test is market-cap ranks 501–2,000 in 2015–2024, a cross-section never analysed in this project.
+- Every run is logged (`paper2/attempt_log.md`), including one amendment (V8, a code check added after the first results).
+- Eight tests ran: the Bonferroni bar is |t| ≥ 2.73, and Harvey–Liu–Zhu's is 3.
+- To be carried forward, a variant needed gross seven-factor alpha t ≥ 3, net Sharpe ≥ 0.5, and a net Sharpe above a node-permutation null. **None qualified, so the sealed test was not run.**
+
+**Design.** The signal is the equal-weighted 12-month return of a stock's TNIC-3 peers, drawn from all CRSP stocks priced at $1 or more. Portfolios are monthly equal-weighted quintile long–short, built with the same backtest code. Costs are 10 bps for the top 500 and 25 bps for ranks 501–2,000.
+
+| Variant | Universe | Signal | SR gross | SR net | 7-factor α gross (t) | FF3 α net (t) |
+|---|---|---|---|---|---|---|
+| V2 | top 500 | 12-month peer return | 0.28 | 0.23 | 0.30% (1.03) | 0.71% (1.57) |
+| V3 | top 500 | 1-month peer return | 0.21 | 0.07 | 1.22% (3.15) | 0.29% (0.70) |
+| V5 | top 500 | two-hop low-pass filter | 0.28 | 0.24 | 0.32% (1.00) | 0.77% (1.60) |
+| V6 | top 500 | peers outside own SIC-3 | 0.29 | 0.24 | 0.28% (0.91) | 0.65% (1.50) |
+| V4 | ranks 501–2,000 | 12-month peer return | 0.41 | 0.28 | 0.51% (1.80) | 0.79% (1.68) |
+| V8 | all CRSP ≥ $1 (code check) | 12-month peer return | 0.81 | — | 1.27% (3.11) | 1.76% (3.47), gross |
+
+Monthly, 203 months (V8: 180 months, 1998–2012). Hoberg–Phillips Table 11 Panel B: FF3 alpha 1.70% (t = 3.30), raw Sharpe 0.78.
+
+**Findings.**
+- *The signal replicates.* In the full cross-section, our code gives 1.76% a month against the published 1.70%.
+- *It is not tradable among the 2,000 largest stocks.* Alphas are insignificant whether peers are taken one hop or two hops out, or restricted to less visible non-SIC peers. This matches Ali & Hirshleifer's finding that long-lag spillovers are confined to smaller stocks.
+- *V3's significant alpha is not a return.* It comes from a negative loading on short-term reversal. The raw net Sharpe is 0.07.
+- *TNIC fits co-movement.* 12-month returns are much smoother on TNIC than on a node-relabelled TNIC (graph signal energy ratio 0.89 vs 1.00, t = 12.8). In these universes that does not become predictability.
+- *Without overlap the oscillator levels are noise.* With k = 1 the estimates sit at the noise benchmark (a = 0, β = 1). The 67% "underdamped" share is an artifact: at that point the condition is on its boundary, and the implied roots have modulus ≈ 0.1. That is weak weekly reversal, not ringing.
+
+**Caveat.** The permutation null's median net Sharpe is well below zero, probably because permuted signals turn over much more (unverified). That makes beating it too easy. It does not change the verdict.
+
+## 6. What we conclude
+
+On the TNIC Laplacian, for large US stocks, we find no evidence that peer return gaps ring, and no evidence that mean reversion depends on network structure in a stable way. This fits the theory: first-order price adjustment on a symmetric Laplacian has a real spectrum and decays without oscillating (Rabani & Schulman 2021). The network does not improve on random graphs as a trading signal. The in-sample structural result (t = 5.1) is a cautionary example: it was strongly significant by conventional standards and still reversed. Researchers who use rolling multi-week returns as the state variable in autoregressive models should benchmark coefficient levels against 1/(2k−1) and 2/(2k−1), not against zero. Peer momentum, the better-supported mechanism, replicates on our data but lives outside the large-cap universe where we looked. Whether it survived the public release of TNIC data, and whether analyst co-coverage links do better in large caps, remain open.
+
+## 7. Limitations
 
 - The CCM link table is today's version, not an as-of vintage (D8).
 - About 6% of TNIC firm-years have no valid PERMNO link, and 9–15% of the top 500 stocks drop out each week for lack of a peer (D44, D48).
@@ -92,4 +127,4 @@ On the TNIC Laplacian, for large US stocks, we find no evidence that peer return
 
 ## Reproducibility
 
-Code, configuration, all 48 decisions, the freeze record (`freeze/frozen_config.json`), the run lock and the attempt log are in this repository. CRSP, Compustat-CCM and TNIC data are not included, for licensing reasons. `scripts/go_live.md` lists the commands, and every step can be rehearsed on the included synthetic generator with `--synthetic`.
+Code, configuration, all 48 decisions, the freeze record (`freeze/frozen_config.json`), the run lock and the attempt log are in this repository. CRSP, Compustat-CCM and TNIC data are not included, for licensing reasons. `scripts/go_live.md` lists the commands, and every step can be rehearsed on the included synthetic generator with `--synthetic`. The supplementary analysis (§5) has its own registry, run log, literature notes and results under `paper2/`.

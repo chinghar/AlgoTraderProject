@@ -37,7 +37,9 @@ ring. Randomly rewired graphs trade as well as the real network. The net Sharpe 
 zero factor alpha. We also show that the common practice of using a trailing $k$-week cumulative
 residual as the state variable forces the autoregressive coefficients to $a = 1/(2k-1)$ and
 $\beta = 2/(2k-1)$ under pure noise. The estimated levels sit at these values, so they carry
-almost no information about peer dynamics.
+almost no information about peer dynamics. A supplementary analysis, registered after the sealed run
+and confined to 1997--2014, finds that monthly TNIC peer momentum replicates in the full CRSP cross-section
+but earns no tradable return among the 2{,}000 largest stocks.
 \end{abstract}
 
 \bigskip
@@ -81,6 +83,10 @@ graphs, and evaluate it with four pass/fail tests written before the out-of-samp
   \item \emph{No network effect.} Degree-preserving rewirings and Erd\H{o}s--R\'enyi graphs with the
         same nodes and edge count trade as well as or better than TNIC.
   \item \emph{No trading edge.} Out-of-sample net Sharpe is 0.04 at 10~bps, with alpha $t = -0.52$.
+  \item \emph{The better-supported mechanism does not rescue the large-cap universe.} On development
+        data only, monthly TNIC peer momentum reproduces \citet{hp2018} in the full cross-section
+        (alpha 1.76\% per month) but has insignificant alpha in the top 500 and in ranks 501--2{,}000
+        (Section~\ref{sec:supp}).
 \end{enumerate}
 
 \paragraph{Contributions.} First, we provide a clean, pre-registered negative result on a
@@ -96,7 +102,8 @@ return predictability \citep{hlz2016,harvey2017,mp2016,hxz2020}.
 model. Sections~\ref{sec:data} and \ref{sec:eval} describe the data, the trading strategy and the
 evaluation. Section~\ref{sec:protocol} describes the research protocol. Sections~\ref{sec:insample}
 and \ref{sec:oos} report in-sample and out-of-sample results. Section~\ref{sec:trap} derives the
-overlap result. Section~\ref{sec:discussion} discusses the findings, Section~\ref{sec:limits} lists
+overlap result. Section~\ref{sec:supp} reports the supplementary peer-momentum analysis.
+Section~\ref{sec:discussion} discusses the findings, Section~\ref{sec:limits} lists
 limitations and Section~\ref{sec:conclusion} concludes.
 
 % =====================================================================
@@ -121,6 +128,24 @@ any network contribution has to come on top of it.
 year and are not tied to fixed industry codes. We analyse them with the normalized graph Laplacian,
 a standard tool in spectral graph theory \citep{chung1997} and graph signal processing
 \citep{shuman2013}.
+
+\paragraph{Network momentum and graph signal processing in finance.} \citet{pu2023} learn a graph among
+64 futures from the similarity of their momentum features and trade the one-hop neighbour average of
+those features, a low-pass graph filter. They report a gross Sharpe ratio of 1.5 over 2000--2022, which
+turns negative at 5~bps of cost. \citet{cgw2024} forecast the realized volatility of 24 stock indices
+with a graph Fourier transform and judge candidate graphs by their graph signal energy $x^\top L x$.
+Both use \emph{low-pass} structure: signals that are smooth on the graph. Our hypothesis loaded on the
+opposite end, the high-$\lambda$ modes in which linked firms diverge. On the theory side,
+\citet{rs2021} show that first-order price adjustment on a market network is governed by a symmetric
+normalized Laplacian whose spectrum is real. Every mode then decays monotonically. Their analysis gives
+no reason to expect ringing; it would require second-order dynamics, directed coupling or delays.
+
+\paragraph{Overlapping returns.} Regressions on overlapping multi-period returns have well-known
+small-sample problems. \citet{nk1993} show that multi-period returns are autocorrelated by construction,
+which can produce spurious predictive regressions. \citet{rs1989} develop an alternative asymptotic
+theory for statistics built on multi-year returns, and \citet{kns1991} reassess the evidence for mean
+reversion with randomization inference. Section~\ref{sec:trap} derives the version of this problem that
+arises in our autoregression.
 
 \paragraph{Multiple testing and replication.} \citet{hlz2016} argue for a $t \ge 3$ threshold given
 the number of predictors tried. \citet{harvey2017} calls for pre-registration and other safeguards.
@@ -164,6 +189,8 @@ Its characteristic roots are complex, so the mode is \emph{underdamped} and ring
   a > 0 \quad\text{and}\quad (1 + a - b\lambda_k)^2 < 4a .
   \label{eq:underdamped}
 \end{equation}
+The momentum term $a$ is what makes ringing possible. Pure Laplacian relaxation ($a = 0$) is the
+first-order case analysed by \citet{rs2021}, and it never rings.
 
 \subsection{Estimation by eigenvalue band}
 
@@ -552,7 +579,91 @@ these values to within 0.005.
         $u$.
 \end{itemize}
 Non-overlapping sampling removes the problem but cuts the effective sample by a factor of $k$. We
-kept the proposal's definition and changed the benchmark instead.
+kept the proposal's definition and changed the benchmark instead. The proposition is a concrete
+instance of the construction-induced autocorrelation that \citet{nk1993} warn about. Section~\ref{sec:supp}
+re-estimates the model with $k = 1$, where the noise benchmark becomes $a = 0$, $\beta = 1$.
+
+% =====================================================================
+\section{Supplementary analysis: monthly peer momentum on development data}
+\label{sec:supp}
+
+After the sealed run we asked whether the mechanism the literature does support, monthly peer
+\emph{momentum} \citep{hp2018,ah2020}, works where our design looked. This analysis is exploratory and
+carries no out-of-sample weight. It uses only 1997--2014, and the \citet{hp2018} sample (1997--2012) lies
+inside that window, so a positive result there is a replication, not new evidence.
+
+\paragraph{Protocol.} The variants, a carry-forward rule and a confirmatory sealed test were written
+down and hashed before any run. The sealed test is 2015--2024 for market-cap ranks 501--2{,}000, a
+cross-section never analysed in this project. Every run is logged, including one amendment (V8, added
+after the first results as a code check). Eight tests were run, so the Bonferroni bar at 5\% is
+$|t| \ge 2.73$; we also report the \citet{hlz2016} bar of 3. A variant would go to the sealed test only
+with gross seven-factor alpha $t \ge 3$, net Sharpe $\ge 0.5$, and a net Sharpe above the 95th
+percentile of a node-permutation null. \textbf{None qualified, so the sealed test was not run} and
+remains unused.
+
+\paragraph{Design.} Signals are formed at each month end. The peer signal is the equal-weighted return of
+a stock's TNIC-3 peers over the past 12 months \citep{hp2018}, with peers drawn from all CRSP common
+stocks priced at \$1 or more. Portfolios are equal-weighted quintile long--short, rebalanced monthly,
+using the backtest code of Section~\ref{sec:eval}. Costs are 10~bps for the top 500 and 25~bps for
+ranks 501--2{,}000.
+
+\begin{table}[ht]
+\centering
+\caption{Monthly TNIC peer momentum, development data (203 months, signals 1997--12 to 2014--11).
+Alphas per month, Newey--West $t$ in parentheses. Seven factors: FF5, momentum, short-term reversal.}
+\label{tab:supp}
+\small
+\begin{tabular}{llrrrr}
+\toprule
+Variant & Signal & SR gross & SR net & 7-factor $\alpha$ gross & FF3 $\alpha$ net \\
+\midrule
+\multicolumn{6}{l}{\emph{Top 500 (10~bps)}} \\
+V2 & 12-month peer return & 0.28 & 0.23 & 0.30\% (1.03) & 0.71\% (1.57) \\
+V3 & 1-month peer return & 0.21 & 0.07 & 1.22\% (3.15) & 0.29\% (0.70) \\
+V5 & Two-hop low-pass filter & 0.28 & 0.24 & 0.32\% (1.00) & 0.77\% (1.60) \\
+V6 & Peers outside own SIC-3 & 0.29 & 0.24 & 0.28\% (0.91) & 0.65\% (1.50) \\
+\multicolumn{6}{l}{\emph{Ranks 501--2{,}000 (25~bps)}} \\
+V4 & 12-month peer return & 0.41 & 0.28 & 0.51\% (1.80) & 0.79\% (1.68) \\
+\midrule
+\multicolumn{6}{l}{\emph{All CRSP, price $\ge$ \$1, gross (code check against \citealp{hp2018}, 1998--2012)}} \\
+V8 & 12-month peer return & 0.81 & -- & 1.27\% (3.11) & 1.76\% (3.47)$^{a}$ \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\footnotesize $^{a}$ Gross FF3 alpha. \citet{hp2018}, Table 11 Panel B: 1.70\% ($t = 3.30$), raw Sharpe 0.78.
+\end{table}
+
+\paragraph{Findings.}
+\begin{itemize}[nosep]
+  \item \emph{The signal replicates.} In the full cross-section (V8) our code gives a gross FF3 alpha of
+        1.76\% per month against the published 1.70\%, so the weak results below are not a coding error.
+  \item \emph{It is not tradable among large and mid caps.} In the top 500 the 12-month signal earns a
+        gross Sharpe of 0.28 and seven-factor alpha $t \approx 1$, whether peers are averaged one hop
+        out (V2), two hops out (V5), or restricted to the less visible non-SIC peers (V6). In ranks
+        501--2{,}000 (V4) the gross Sharpe rises to 0.41 but alpha stays insignificant. This matches
+        \citet{ah2020}, who find long-lag spillovers confined to smaller stocks.
+  \item \emph{The one significant alpha is not a return.} V3's seven-factor alpha ($t = 3.15$) comes from
+        a negative loading on short-term reversal. A one-month peer return is correlated with the
+        stock's own one-month return. Its raw net Sharpe is 0.07 and its FF3 alpha is insignificant.
+  \item \emph{TNIC fits co-movement.} Demeaned 12-month returns are much smoother on TNIC than on a
+        node-relabelled TNIC. The graph signal energy ratio \citep{cgw2024} $x^\top L x / x^\top x$ is
+        0.89 against 1.00 under the null ($t = 12.8$, below the null in all 205 months). TNIC describes
+        which firms move together; in these universes that does not translate into predictable returns.
+  \item \emph{Without overlap the oscillator levels are noise (V1).} With $k = 1$ the band estimates sit
+        at the noise benchmark: mean $\hat a = 0.009$, mean $\hat\beta = 1.04$. At that point the
+        underdamped condition \eqref{eq:underdamped} is on its boundary, so tiny positive $\hat a$ flags
+        bands as underdamped (67\% of band-weeks). The implied complex roots have modulus
+        $\sqrt{\hat a} \approx 0.1$ and die out within two weeks. This is weak weekly reversal, not
+        ringing. The $\beta$--$\lambda$ slope ($t = 10.3$) restates the in-sample structure of
+        Section~\ref{sec:insample} on the same years and carries no out-of-sample weight.
+\end{itemize}
+
+\paragraph{A flaw in the registered null.} The node-permutation null's median net Sharpe is far below
+zero ($-0.4$ to $-1.4$). The likely cause, not yet verified, is that permuted signals change completely
+each month and pay much higher costs than a 12-month signal. Beating that null is therefore easy, and a
+future test should compare gross or turnover-matched returns. The flaw does not affect the verdict,
+because no variant met the other two conditions.
 
 % =====================================================================
 \section{Discussion}
@@ -575,7 +686,11 @@ with long lag truncation.
 
 \paragraph{What remains open.} Our results do not rule out peer effects. They rule out this
 specification: weekly, large caps, four-week residual sums, Laplacian bands on TNIC-3. Monthly peer
-momentum \citep{hp2018} is a different and better-supported mechanism that this design does not test.
+momentum \citep{hp2018} is the better-supported mechanism. On development data it replicates in the full
+cross-section but not among the 2{,}000 largest stocks (Section~\ref{sec:supp}). Two questions remain:
+whether it survived the public release of TNIC data, which \citet{hp2018}'s own inattention argument
+predicts should weaken it, and whether analyst co-coverage links \citep{ah2020} do better in large caps.
+Both need data we have not used.
 
 % =====================================================================
 \section{Limitations}
@@ -605,13 +720,16 @@ They fade, the network adds nothing over random graphs, and the strategy does no
 The in-sample structure that motivated the model reversed out of sample. Much of what looked like
 oscillator dynamics comes from overlapping cumulative returns, which produce coefficients of
 $1/(2k-1)$ and $2/(2k-1)$ from pure noise. Researchers using rolling multi-period returns in
-autoregressions should test against these values rather than zero.
+autoregressions should test against these values rather than zero. Peer momentum, the mechanism with
+better support, replicates on our data but lives outside the large-cap universe where we looked.
 
 \section*{Data and code availability}
 
 Code, configuration, the decision log, the freeze record, the run lock and the attempt log are in the
 project repository. CRSP, Compustat--CCM and TNIC data are not included, for licensing reasons. Every
-step can be rehearsed on the included synthetic market generator.
+step can be rehearsed on the included synthetic market generator. The supplementary analysis
+(Section~\ref{sec:supp}) has its own registry, run log and results under \texttt{paper2/} in the
+repository.
 
 % =====================================================================
 \appendix
@@ -668,6 +786,11 @@ U.~Ali and D.~Hirshleifer.
 \newblock Shared analyst coverage: Unifying momentum spillover effects.
 \newblock \emph{Journal of Financial Economics}, 136(3):649--675, 2020.
 
+\bibitem[Chi et~al.(2024)]{cgw2024}
+Z.~Chi, J.~Gao, and C.~Wang.
+\newblock Graph signal processing for global stock market realized volatility forecasting.
+\newblock arXiv:2410.22706, 2024.
+
 \bibitem[Chung(1997)]{chung1997}
 F.~R.~K. Chung.
 \newblock \emph{Spectral Graph Theory}.
@@ -718,6 +841,11 @@ N.~Jegadeesh.
 \newblock Evidence of predictable behavior of security returns.
 \newblock \emph{Journal of Finance}, 45(3):881--898, 1990.
 
+\bibitem[Kim et~al.(1991)]{kns1991}
+M.~J. Kim, C.~R. Nelson, and R.~Startz.
+\newblock Mean reversion in stock prices? {A} reappraisal of the empirical evidence.
+\newblock \emph{Review of Economic Studies}, 58(3):515--528, 1991.
+
 \bibitem[Lee et~al.(2019)]{lsww2019}
 C.~M.~C. Lee, S.~T. Sun, R.~Wang, and R.~Zhang.
 \newblock Technological links and predictable returns.
@@ -748,11 +876,32 @@ T.~J. Moskowitz and M.~Grinblatt.
 \newblock Do industries explain momentum?
 \newblock \emph{Journal of Finance}, 54(4):1249--1290, 1999.
 
+\bibitem[Nelson and Kim(1993)]{nk1993}
+C.~R. Nelson and M.~J. Kim.
+\newblock Predictable stock returns: The role of small sample bias.
+\newblock \emph{Journal of Finance}, 48(2):641--661, 1993.
+
 \bibitem[Newey and West(1987)]{nw1987}
 W.~K. Newey and K.~D. West.
 \newblock A simple, positive semi-definite, heteroskedasticity and autocorrelation consistent
   covariance matrix.
 \newblock \emph{Econometrica}, 55(3):703--708, 1987.
+
+\bibitem[Pu et~al.(2023)]{pu2023}
+X.~Pu, S.~Roberts, X.~Dong, and S.~Zohren.
+\newblock Network momentum across asset classes.
+\newblock arXiv:2308.11294, 2023.
+
+\bibitem[Rabani and Schulman(2021)]{rs2021}
+Y.~Rabani and L.~J. Schulman.
+\newblock The invisible hand of {L}aplace: The role of market structure in price convergence and
+  oscillation.
+\newblock \emph{Journal of Mathematical Economics}, article 102475, 2021. arXiv:1602.07628.
+
+\bibitem[Richardson and Stock(1989)]{rs1989}
+M.~Richardson and J.~H. Stock.
+\newblock Drawing inferences from statistics based on multiyear asset returns.
+\newblock \emph{Journal of Financial Economics}, 25(2):323--348, 1989.
 
 \bibitem[Shuman et~al.(2013)]{shuman2013}
 D.~I Shuman, S.~K. Narang, P.~Frossard, A.~Ortega, and P.~Vandergheynst.

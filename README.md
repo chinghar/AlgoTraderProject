@@ -46,6 +46,7 @@ cached (DECISIONS.md D23). Delete a cached file in `data/raw/` to force it to be
 - `reports/synthetic/`: the same reports on the synthetic market
 - `paper/draft.md`: write-up of the study and its pre-registered out-of-sample result (outside `reports/`, so it may cite 2015–2024)
 - `paper/paper.tex`: the same write-up in LaTeX (standalone; `pdflatex paper.tex` twice)
+- `paper2/`: the supplementary peer-momentum analysis in the paper's §supp / draft §5, on 1997–2014 only. It has its own literature notes (`lit_review.md`), registry (`candidates.md`), run log (`attempt_log.md`), results (`dev_results.md`) and runner (`code/devrun.py`). `paper2/work/` holds CRSP-derived data and is git-ignored.
 
 ## Layout
 
